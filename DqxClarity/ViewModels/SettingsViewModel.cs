@@ -69,6 +69,8 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool   _clpkDisableTextNormalization;
     [ObservableProperty] private string _clpkMaxCharsPerLine = "";
     [ObservableProperty] private string _clpkMaxLinesPerBox = "";
+    // GitHub repo to use instead of dqx-custom-translations. Blank = the default.
+    [ObservableProperty] private string _clpkCustomTranslationsUrl = "";
     // Whether the "Additional Plugin Options" above are shown. View-only; not saved.
     [ObservableProperty] private bool   _showClpkPluginOptions;
     [ObservableProperty] private string _clpkBuildStatus = "";
@@ -128,6 +130,15 @@ public partial class SettingsViewModel : ObservableObject
             return;
         }
 
+        if (!string.IsNullOrWhiteSpace(ClpkCustomTranslationsUrl)
+            && !Updates.TranslationConstants.TryGetCustomTranslationsZipUrl(ClpkCustomTranslationsUrl, out _))
+        {
+            SetClpkBuildStatus(
+                "Custom translations URL must be a GitHub repo link, like https://github.com/<organization>/<repo>, " +
+                "a direct https link to a .zip file, or blank for the default (dqx-custom-translations).", true);
+            return;
+        }
+
         try
         {
             var suggested = Path.GetFileNameWithoutExtension(ClpkInputZipPath) + ".clpk";
@@ -137,7 +148,7 @@ public partial class SettingsViewModel : ObservableObject
             SetClpkBuildStatus("Building...");
             await _languagePacks.BuildClpkAsync(ClpkInputZipPath, outputPath,
                 ClpkAuthor, ClpkLanguage, ClpkDownloadUrl,
-                ClpkDisableTextNormalization, maxChars, maxLines);
+                ClpkDisableTextNormalization, maxChars, maxLines, ClpkCustomTranslationsUrl);
             SetClpkBuildStatus($"Built {Path.GetFileName(outputPath)}.");
         }
         catch (Exception ex)
@@ -842,8 +853,21 @@ public partial class SettingsViewModel : ObservableObject
             TargetLanguage     = langCode,
             TargetLanguageName = langName,
             TextOptions        = ResolvePackTextOptions(),
+            CustomTranslationsUrl = ResolvePackCustomTranslationsUrl(),
+            LanguagePackPath   = ResolveActivePackPath(),
         };
     }
+
+    // The custom translations repo link from the same top active pack's header,
+    // as stored; null when there's no active pack or it doesn't name one (every
+    // pack built before this option existed), meaning dqx-custom-translations.
+    public string? ResolvePackCustomTranslationsUrl() =>
+        _languagePacks.ReadCustomTranslationsUrl(GetActiveLanguagePackFileNames().FirstOrDefault());
+
+    // Full path of the top active pack, which may bundle its own name files
+    // (monsters, items, ...); null when no pack is active.
+    public string? ResolveActivePackPath() =>
+        _languagePacks.GetPackPath(GetActiveLanguagePackFileNames().FirstOrDefault());
 
     // Text settings (normalisation, dialogue box size) come straight from the
     // header of the highest-priority active language pack -- the same pack that
@@ -859,6 +883,17 @@ public partial class SettingsViewModel : ObservableObject
     // (SaveActiveLanguagePackSelection), so normally the two agree -- but a user who edits the
     // ini by hand to pick a different language keeps that choice until they next change their
     // packs, same as before 6.0. Missing/blank keys fall back to English (ConfigService).
+    // "French (fr)" -- the translation language, for messages about the
+    // per-language translation caches (e.g. the Purge confirmation).
+    public string TranslationLanguageLabel
+    {
+        get
+        {
+            var (code, name) = ResolveTargetLanguage();
+            return string.IsNullOrWhiteSpace(name) ? code : $"{name} ({code})";
+        }
+    }
+
     private (string Code, string Name) ResolveTargetLanguage()
     {
         try
@@ -1190,16 +1225,30 @@ public partial class SettingsViewModel : ObservableObject
         try
         {
             var data = await Task.Run(() => _db.ReadTable(table));
+            string? shownLanguage = null;
             if (table is "dialog" or "quests" or "story_so_far" or "walkthrough")
             {
                 var jaIdx = data.Columns.IndexOf("ja");
                 var enIdx = data.Columns.IndexOf("en");
+                var langIdx = data.Columns.IndexOf("lang");
                 var keep  = new[] { jaIdx, enIdx }.Where(i => i >= 0).ToList();
+
+                // These caches hold one row per line per language: show the rows
+                // for the current translation language only.
+                var rows = data.Rows;
+                if (langIdx >= 0)
+                {
+                    shownLanguage = DqxClarity.Data.ClarityDb.NormalizeLanguage(ResolveTargetLanguage().Code);
+                    rows = rows.Where(r => langIdx < r.Values.Count
+                                           && string.Equals(r.Values[langIdx], shownLanguage, StringComparison.OrdinalIgnoreCase))
+                               .ToList();
+                }
+
                 if (keep.Count < data.Columns.Count)
                     data = new DbTableData
                     {
                         Columns = keep.Select(i => data.Columns[i]).ToList(),
-                        Rows    = data.Rows.Select(r => new DbRow
+                        Rows    = rows.Select(r => new DbRow
                         {
                             RowId  = r.RowId,
                             Values = keep.Select(i => i < r.Values.Count ? r.Values[i] : null).ToList(),
@@ -1208,7 +1257,9 @@ public partial class SettingsViewModel : ObservableObject
             }
             foreach (var c in data.Columns) DbColumns.Add(c);
             _dbRows = data.Rows;                       // bulk assign — no per-row notifications
-            DbRowCount = $"{data.Rows.Count:N0} rows read";
+            DbRowCount = shownLanguage != null
+                ? $"{data.Rows.Count:N0} rows read ({shownLanguage})"
+                : $"{data.Rows.Count:N0} rows read";
             OnPropertyChanged(nameof(DbColumns));      // triggers RebuildDbGrid in code-behind
             ApplyFilter();
         }
@@ -1246,7 +1297,8 @@ public partial class SettingsViewModel : ObservableObject
     {
         try
         {
-            await Task.Run(() => _db.PurgeDialogCache());
+            var lang = ResolveTargetLanguage().Code;
+            await Task.Run(() => _db.PurgeDialogCache(lang));
             if (DbSelectedTable == "dialog")
             {
                 DbColumns.Clear();

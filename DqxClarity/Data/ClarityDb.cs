@@ -11,6 +11,36 @@ public sealed class ClarityDb
 {
     private readonly string _dbPath;
 
+    // ── Translation caches, per language ──────────────────────────────────
+    // dialog, quests, walkthrough and story_so_far store machine translations
+    // (and merge.xlsx rows) so a line is only translated once. They hold one
+    // row per Japanese line per target language ("lang" column), so switching
+    // to a pack in another language keeps each language's translations apart
+    // instead of mixing them. Every read/write of these tables uses
+    // CacheLanguage -- the translation target language, set by ClarityRuntime.
+    // The other tables (m00_strings, glossary, templates, bad_strings) are
+    // reloaded from the active pack's sources on every update and aren't
+    // language-tagged.
+    public static readonly IReadOnlyList<string> CacheTables = new[] { "dialog", "quests", "walkthrough", "story_so_far" };
+
+    public static bool IsCacheTable(string table) =>
+        CacheTables.Contains(table, StringComparer.OrdinalIgnoreCase);
+
+    private volatile string _cacheLanguage = "en";
+
+    /// <summary>Target language code the translation caches are read and written in.</summary>
+    public string CacheLanguage
+    {
+        get => _cacheLanguage;
+        set => _cacheLanguage = NormalizeLanguage(value);
+    }
+
+    public static string NormalizeLanguage(string? code)
+    {
+        var c = (code ?? "").Trim().ToLowerInvariant();
+        return c.Length == 0 ? "en" : c;
+    }
+
     public ClarityDb(string dbPath)
     {
         _dbPath = dbPath;
@@ -44,9 +74,55 @@ public sealed class ClarityDb
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_dbPath)!);
         using var conn = Open();
+        MigrateCacheTablesToPerLanguage(conn);
         using var cmd = conn.CreateCommand();
         cmd.CommandText = LoadEmbeddedSchema();
         cmd.ExecuteNonQuery();
+    }
+
+    // Databases from before the "lang" column: each cache table is rebuilt with
+    // the new key (ja, lang) and its rows tagged 'en' -- what they held. One
+    // transaction for all four, so a failure leaves the old tables untouched.
+    // Tables that don't exist yet are created by schema.sql afterwards.
+    private static void MigrateCacheTablesToPerLanguage(SqliteConnection conn)
+    {
+        var pending = CacheTables.Where(t => TableExists(conn, t) && !HasColumn(conn, t, "lang")).ToList();
+        if (pending.Count == 0) return;
+
+        using var tx = conn.BeginTransaction();
+        foreach (var table in pending)
+        {
+            var hasNpc = table == "dialog";
+            var cols = hasNpc ? "ja, npc_name, en" : "ja, en";
+            var createCols = hasNpc
+                ? "\"ja\" TEXT NOT NULL, \"npc_name\" TEXT, \"en\" TEXT"
+                : "\"ja\" TEXT NOT NULL, \"en\" TEXT";
+            using var cmd = conn.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText =
+                $"ALTER TABLE \"{table}\" RENAME TO \"{table}_pre_lang\";" +
+                $"CREATE TABLE \"{table}\" ({createCols}, \"lang\" TEXT NOT NULL DEFAULT 'en', PRIMARY KEY(\"ja\", \"lang\"));" +
+                $"INSERT OR IGNORE INTO \"{table}\" ({cols}, lang) SELECT {cols}, 'en' FROM \"{table}_pre_lang\";" +
+                $"DROP TABLE \"{table}_pre_lang\";";
+            cmd.ExecuteNonQuery();
+        }
+        tx.Commit();
+    }
+
+    private static bool TableExists(SqliteConnection conn, string table)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = @t";
+        cmd.Parameters.AddWithValue("@t", table);
+        return cmd.ExecuteScalar() != null;
+    }
+
+    private static bool HasColumn(SqliteConnection conn, string table, string column)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = $"SELECT 1 FROM pragma_table_info('{table}') WHERE name = @c";
+        cmd.Parameters.AddWithValue("@c", column);
+        return cmd.ExecuteScalar() != null;
     }
 
     private static string LoadEmbeddedSchema()
@@ -58,35 +134,49 @@ public sealed class ClarityDb
         return reader.ReadToEnd();
     }
 
+    // For a translation cache table (IsCacheTable), only rows in CacheLanguage.
     public string? Read(string ja, string table, bool wildcard = false)
     {
         ValidateIdentifier(table);
         using var conn = Open(readOnly: true);
         using var cmd = conn.CreateCommand();
+        var langFilter = IsCacheTable(table) ? " AND lang = @lang" : "";
         if (wildcard)
         {
             // replace newlines with % then wrap in %…% for substring wildcard matching
             var pattern = "%" + ja.Replace("\n", "%") + "%";
-            cmd.CommandText = $"SELECT en FROM \"{table}\" WHERE ja LIKE @p";
+            cmd.CommandText = $"SELECT en FROM \"{table}\" WHERE ja LIKE @p{langFilter}";
             cmd.Parameters.AddWithValue("@p", pattern);
         }
         else
         {
-            cmd.CommandText = $"SELECT en FROM \"{table}\" WHERE ja = @p";
+            cmd.CommandText = $"SELECT en FROM \"{table}\" WHERE ja = @p{langFilter}";
             cmd.Parameters.AddWithValue("@p", ja);
         }
+        if (langFilter.Length > 0) cmd.Parameters.AddWithValue("@lang", CacheLanguage);
         var result = cmd.ExecuteScalar();
         return result is null or DBNull ? null : (string)result;
     }
 
+    // For a translation cache table (IsCacheTable), the row in CacheLanguage.
     public void Write(string ja, string en, string table)
     {
         ValidateIdentifier(table);
         using var conn = Open();
         using var cmd = conn.CreateCommand();
-        cmd.CommandText =
-            $"INSERT INTO \"{table}\" (ja, en) VALUES (@ja, @en) " +
-            "ON CONFLICT(ja) DO UPDATE SET en = excluded.en";
+        if (IsCacheTable(table))
+        {
+            cmd.CommandText =
+                $"INSERT INTO \"{table}\" (ja, en, lang) VALUES (@ja, @en, @lang) " +
+                "ON CONFLICT(ja, lang) DO UPDATE SET en = excluded.en";
+            cmd.Parameters.AddWithValue("@lang", CacheLanguage);
+        }
+        else
+        {
+            cmd.CommandText =
+                $"INSERT INTO \"{table}\" (ja, en) VALUES (@ja, @en) " +
+                "ON CONFLICT(ja) DO UPDATE SET en = excluded.en";
+        }
         cmd.Parameters.AddWithValue("@ja", ja);
         cmd.Parameters.AddWithValue("@en", en);
         cmd.ExecuteNonQuery();
@@ -161,14 +251,15 @@ public sealed class ClarityDb
         return data;
     }
 
-    // Insert-or-update with an explicit npc_name column. Used by NpcDialoguePacket.
+    // Insert-or-update with an explicit npc_name column, in CacheLanguage. Used by NpcDialoguePacket.
     public void WriteDialog(string ja, string en, string npcName)
     {
         using var conn = Open();
         using var cmd = conn.CreateCommand();
         cmd.CommandText =
-            "INSERT INTO dialog (ja, npc_name, en) VALUES (@ja, @npc, @en) " +
-            "ON CONFLICT(ja) DO UPDATE SET en = excluded.en, npc_name = excluded.npc_name";
+            "INSERT INTO dialog (ja, npc_name, en, lang) VALUES (@ja, @npc, @en, @lang) " +
+            "ON CONFLICT(ja, lang) DO UPDATE SET en = excluded.en, npc_name = excluded.npc_name";
+        cmd.Parameters.AddWithValue("@lang", CacheLanguage);
         cmd.Parameters.AddWithValue("@ja", ja);
         cmd.Parameters.AddWithValue("@npc", npcName);
         cmd.Parameters.AddWithValue("@en", en);
@@ -240,6 +331,7 @@ public sealed class ClarityDb
     // INSERT. story_so_far has no upsert story (no unique-key conflict handling
     // needed here) because we're always replacing the entire table for the
     // currently-identified player, not merging into what a previous character left.
+    // Only CacheLanguage's rows are replaced; other languages' are kept.
     public void ReplaceStorySoFar(IEnumerable<(string Ja, string En)> rows)
     {
         using var conn = Open();
@@ -247,13 +339,15 @@ public sealed class ClarityDb
         using (var del = conn.CreateCommand())
         {
             del.Transaction = tx;
-            del.CommandText = "DELETE FROM story_so_far";
+            del.CommandText = "DELETE FROM story_so_far WHERE lang = @lang";
+            del.Parameters.AddWithValue("@lang", CacheLanguage);
             del.ExecuteNonQuery();
         }
         using (var ins = conn.CreateCommand())
         {
             ins.Transaction = tx;
-            ins.CommandText = "INSERT INTO story_so_far (ja, en) VALUES (@ja, @en)";
+            ins.CommandText = "INSERT INTO story_so_far (ja, en, lang) VALUES (@ja, @en, @lang)";
+            ins.Parameters.AddWithValue("@lang", CacheLanguage);
             var jaParam = ins.Parameters.Add("@ja", SqliteType.Text);
             var enParam = ins.Parameters.Add("@en", SqliteType.Text);
             foreach (var (ja, en) in rows)
@@ -271,6 +365,7 @@ public sealed class ClarityDb
     // flag — mirrors main's "DELETE FROM bad_strings" + "INSERT OR REPLACE INTO
     // dialog/bad_strings". dialog keeps whatever npc_name a previous WriteDialog
     // call set (ON CONFLICT only touches en), same as main leaving that column alone.
+    // dialog rows go in CacheLanguage.
     public void ReplaceFixedDialog(IEnumerable<(string Ja, string En, bool BadString)> rows)
     {
         using var conn = Open();
@@ -285,8 +380,9 @@ public sealed class ClarityDb
         using var badCmd = conn.CreateCommand();
         dialogCmd.Transaction = tx;
         dialogCmd.CommandText =
-            "INSERT INTO dialog (ja, en) VALUES (@ja, @en) " +
-            "ON CONFLICT(ja) DO UPDATE SET en = excluded.en";
+            "INSERT INTO dialog (ja, en, lang) VALUES (@ja, @en, @lang) " +
+            "ON CONFLICT(ja, lang) DO UPDATE SET en = excluded.en";
+        dialogCmd.Parameters.AddWithValue("@lang", CacheLanguage);
         var dialogJa = dialogCmd.Parameters.Add("@ja", SqliteType.Text);
         var dialogEn = dialogCmd.Parameters.Add("@en", SqliteType.Text);
 

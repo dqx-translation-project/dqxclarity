@@ -1,8 +1,15 @@
+-- Translation caches (dialog, quests, story_so_far, walkthrough) hold one row
+-- per Japanese line PER LANGUAGE: "lang" is the translation target language
+-- code (en, fr, ...) and "en" holds the translation in that language (the
+-- column keeps its old name for tools that read this db). Databases from
+-- before "lang" existed are migrated by ClarityDb.CreateSchema, with their
+-- rows tagged 'en'.
 CREATE TABLE IF NOT EXISTS "dialog" (
-	"ja"	TEXT NOT NULL UNIQUE,
+	"ja"	TEXT NOT NULL,
 	"npc_name"	TEXT,
 	"en"	TEXT,
-	PRIMARY KEY("ja")
+	"lang"	TEXT NOT NULL DEFAULT 'en',
+	PRIMARY KEY("ja", "lang")
 );
 
 CREATE TABLE IF NOT EXISTS "fixed_dialog_template" (
@@ -24,14 +31,17 @@ CREATE TABLE IF NOT EXISTS "player" (
 );
 
 CREATE TABLE IF NOT EXISTS "quests" (
-	"ja"	TEXT NOT NULL UNIQUE,
+	"ja"	TEXT NOT NULL,
 	"en"	TEXT,
-	PRIMARY KEY("ja")
+	"lang"	TEXT NOT NULL DEFAULT 'en',
+	PRIMARY KEY("ja", "lang")
 );
 
 CREATE TABLE IF NOT EXISTS "story_so_far" (
-	"ja"	TEXT NOT NULL UNIQUE,
-	"en"	TEXT
+	"ja"	TEXT NOT NULL,
+	"en"	TEXT,
+	"lang"	TEXT NOT NULL DEFAULT 'en',
+	PRIMARY KEY("ja", "lang")
 );
 
 CREATE TABLE IF NOT EXISTS "story_so_far_template" (
@@ -40,9 +50,10 @@ CREATE TABLE IF NOT EXISTS "story_so_far_template" (
 );
 
 CREATE TABLE IF NOT EXISTS "walkthrough" (
-	"ja"	TEXT NOT NULL UNIQUE,
+	"ja"	TEXT NOT NULL,
 	"en"	TEXT,
-	PRIMARY KEY("ja")
+	"lang"	TEXT NOT NULL DEFAULT 'en',
+	PRIMARY KEY("ja", "lang")
 );
 
 CREATE TABLE IF NOT EXISTS "m00_strings" (
@@ -57,20 +68,20 @@ CREATE TABLE IF NOT EXISTS "glossary" (
 	PRIMARY KEY("ja")
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS "dialog_index" ON "dialog" (
-	"ja"
+CREATE UNIQUE INDEX IF NOT EXISTS "dialog_lang_index" ON "dialog" (
+	"ja", "lang"
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS "quests_index" ON "quests" (
-	"ja"
+CREATE UNIQUE INDEX IF NOT EXISTS "quests_lang_index" ON "quests" (
+	"ja", "lang"
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS "story_so_far_index" ON "story_so_far" (
-	"ja"
+CREATE UNIQUE INDEX IF NOT EXISTS "story_so_far_lang_index" ON "story_so_far" (
+	"ja", "lang"
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS "walkthrough_index" ON "walkthrough" (
-	"ja"
+CREATE UNIQUE INDEX IF NOT EXISTS "walkthrough_lang_index" ON "walkthrough" (
+	"ja", "lang"
 );
 
 CREATE INDEX IF NOT EXISTS "m00_strings_index" ON "m00_strings" (

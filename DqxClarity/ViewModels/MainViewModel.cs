@@ -274,7 +274,11 @@ public partial class MainViewModel : ObservableObject
             var translation = Settings.BuildTranslationConfig();
             _runtime?.UpdateBackend(BackendFactory.Create(translation));
             _runtime?.UpdateTextOptions(translation.TextOptions);
+            // Translation caches are per language: use this Run's target language.
+            _runtime?.UpdateTranslationLanguage(translation.TargetLanguage);
             packText = translation.TextOptions;
+            // Loads translation data again only if the pack's sources changed.
+            _runtime?.UpdateTranslationSources(translation.CustomTranslationsUrl, translation.LanguagePackPath);
         }
         catch (Exception ex) { Log.AppendLine($"Could not apply translation settings: {ex.Message}", "error"); }
 
@@ -430,7 +434,22 @@ public partial class MainViewModel : ObservableObject
                 _config.Launcher.NameplatesNpc,
                 _config.Launcher.NameplatesMonster);
             ApplyDebugLogging(_config.Launcher.DebugLogging);
-            _runtime.Start();
+
+            // Server-side translations come from the top active language pack's
+            // custom translations repo when it names one; otherwise (null) the
+            // default dqx-custom-translations.
+            // The same pack may also bundle its own name files (monsters, items, ...).
+            string? customTranslationsUrl = null, languagePackPath = null;
+            try
+            {
+                customTranslationsUrl = Settings.ResolvePackCustomTranslationsUrl();
+                languagePackPath = Settings.ResolveActivePackPath();
+            }
+            catch { /* unreadable pack -> defaults */ }
+            // Translation caches are per language; set it before the startup update
+            // imports merge.xlsx rows into them.
+            _runtime.UpdateTranslationLanguage(_config.Translation.TargetLanguage);
+            _runtime.Start(customTranslationsUrl, languagePackPath);
             Settings.PostInjectCallback = hProc => _runtime.InjectInto(hProc);
 
             // Background watcher covers the case where the game is launched

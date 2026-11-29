@@ -81,14 +81,34 @@ public class DatabaseService
         cmd.ExecuteNonQuery();
     }
 
-    public void PurgeDialogCache()
+    // Deletes the dialog translation cache rows for one language (the dialog
+    // table holds one row per line per language -- see ClarityDb). A database
+    // not yet migrated to per-language rows has a single language, so it's
+    // cleared entirely. Returns the number of rows deleted.
+    public int PurgeDialogCache(string languageCode)
     {
         var path = DbPath();
         if (!File.Exists(path)) throw new FileNotFoundException("misc_files/clarity_dialog.db not found");
         using var conn = new SqliteConnection($"Data Source={path}");
         conn.Open();
+
+        bool perLanguage;
+        using (var check = conn.CreateCommand())
+        {
+            check.CommandText = "SELECT 1 FROM pragma_table_info('dialog') WHERE name = 'lang'";
+            perLanguage = check.ExecuteScalar() != null;
+        }
+
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = "DELETE FROM dialog";
-        cmd.ExecuteNonQuery();
+        if (perLanguage)
+        {
+            cmd.CommandText = "DELETE FROM dialog WHERE lang = @lang";
+            cmd.Parameters.AddWithValue("@lang", DqxClarity.Data.ClarityDb.NormalizeLanguage(languageCode));
+        }
+        else
+        {
+            cmd.CommandText = "DELETE FROM dialog";
+        }
+        return cmd.ExecuteNonQuery();
     }
 }
