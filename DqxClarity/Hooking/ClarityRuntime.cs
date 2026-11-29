@@ -151,6 +151,16 @@ public sealed class ClarityRuntime : IDisposable
     // the NPC dialogue box size. Same reason as UpdateBackend: the runtime
     // outlives every Run click, so MainViewModel.OnRunRequested pushes the
     // current pack's values in each time.
+    // Language the translation caches (dialog, quests, walkthrough,
+    // story_so_far) are read and written in -- the translation target language,
+    // so each language keeps its own translations (see ClarityDb). Set when the
+    // runtime is built and on every Run click, before RefreshNameOverrides,
+    // whose reactivation rebuilds story_so_far in this language.
+    public void UpdateTranslationLanguage(string languageCode)
+    {
+        _db.CacheLanguage = languageCode;
+    }
+
     public void UpdateTextOptions(Models.ClpkTextOptions options)
     {
         _translator.UpdateTextOptions(options.DisableTextNormalization);
@@ -266,7 +276,7 @@ public sealed class ClarityRuntime : IDisposable
             if (result.CustomTranslationsFromPack)
                 _log?.Invoke("Using custom translations bundled in the language pack.", false);
             else if (custom)
-                _log?.Invoke($"Using custom translations from the language pack's repo: {link}", false);
+                _log?.Invoke($"Using custom translations from the language pack's link: {link}", false);
             if (result.NameFilesFromPack > 0)
                 _log?.Invoke($"Using {result.NameFilesFromPack} of {TranslationConstants.TranslationFiles.Length} name files " +
                              "(monsters, NPCs, items, ...) from the language pack.", false);
@@ -282,7 +292,7 @@ public sealed class ClarityRuntime : IDisposable
         finally
         {
             if (link != null && !custom && !packSuppliedCustom)
-                _log?.Invoke($"The language pack's custom translations link isn't a GitHub repo link ({link}); used the default translations instead.", true);
+                _log?.Invoke($"The language pack's custom translations link isn't a GitHub repo link or an https .zip link ({link}); used the default translations instead.", true);
             _translationUpdateLock.Release();
             // Finished either way (a failed update just means the existing data is used).
             _translationDataDone = true;

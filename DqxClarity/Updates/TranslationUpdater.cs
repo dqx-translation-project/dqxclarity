@@ -78,10 +78,9 @@ public sealed class TranslationUpdater
         }
         else
         {
-            var customZip = await _http.GetByteArrayAsync(
-                customTranslationsZipUrl ?? TranslationConstants.CustomTranslationsZipUrl, ct).ConfigureAwait(false);
-            using var zip = new ZipArchive(new MemoryStream(customZip), ZipArchiveMode.Read);
-            custom = CollectCustomParts(zip.Entries.Select(e => (e.FullName, e)), ct);
+            var source = customTranslationsZipUrl ?? TranslationConstants.CustomTranslationsZipUrl;
+            var customZip = await _http.GetByteArrayAsync(source, ct).ConfigureAwait(false);
+            custom = ReadDownloadedCustomTranslations(customZip, source, ct);
         }
         await ImportCustomPartsAsync(custom, ct).ConfigureAwait(false);
 
@@ -102,6 +101,29 @@ public sealed class TranslationUpdater
             await ImportCustomJsonAsync(name, data, ct).ConfigureAwait(false);
         }
         return new Result(packCustom != null, fromPack, warnings);
+    }
+
+    // A downloaded custom translations zip (GitHub repo zip or a direct .zip
+    // link). Checked before anything is wiped: a download that isn't a zip (an
+    // error page, a wrong link) or that has none of the expected folders throws,
+    // so the update fails with a clear message and the existing data stays.
+    // The folders may be at the top of the zip (json/x.json) or inside one
+    // top-level folder like GitHub's (repo-main/json/x.json): a leading '/' is
+    // added to every path so "/json/" matches either way.
+    internal static CustomParts ReadDownloadedCustomTranslations(byte[] zipBytes, string source, CancellationToken ct)
+    {
+        if (zipBytes.Length < 4 || zipBytes[0] != (byte)'P' || zipBytes[1] != (byte)'K')
+            throw new InvalidDataException($"{source} is not a zip file");
+
+        using var zip = new ZipArchive(new MemoryStream(zipBytes), ZipArchiveMode.Read);
+        var parts = CollectCustomParts(
+            zip.Entries.Select(e => ("/" + e.FullName.Replace('\\', '/').TrimStart('/'), e)), ct);
+
+        if (parts.Json.Count == 0 && parts.MergeXlsx == null && parts.GlossaryCsv == null)
+            throw new InvalidDataException(
+                $"{source} has none of json/*.json, csv/merge.xlsx or csv/glossary.csv " +
+                "(it must be laid out like dqx-custom-translations)");
+        return parts;
     }
 
     // The dqx-custom-translations parts that get imported, read from a repo zip
@@ -363,7 +385,10 @@ public sealed class TranslationUpdater
         using var tx = conn.BeginTransaction();
         using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;
-        cmd.CommandText = $"INSERT OR REPLACE INTO \"{tableName}\" (ja, en) VALUES (@ja, @en)";
+        // walkthrough/quests are per-language translation caches (see ClarityDb);
+        // these rows go in the current translation language.
+        cmd.CommandText = $"INSERT OR REPLACE INTO \"{tableName}\" (ja, en, lang) VALUES (@ja, @en, @lang)";
+        cmd.Parameters.AddWithValue("@lang", _db.CacheLanguage);
         var pJa = cmd.Parameters.Add("@ja", SqliteType.Text);
         var pEn = cmd.Parameters.Add("@en", SqliteType.Text);
 

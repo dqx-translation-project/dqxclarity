@@ -50,7 +50,7 @@ public partial class SettingsView : UserControl
     private const string GeneralApiHelpText =
         "Translation Service\n" +
         "Choose the service used to machine-translate untranslated game dialog.\n\n" +
-        "Services marked (free) use unofficial or self-hosted endpoints rather than a supported API. They work well but may break or become rate-limited without notice. Services without this label use official APIs and are more stable.\n\n" +
+        "Services marked (free) use unofficial or self-hosted endpoints rather than a supported API. They're serviceable but may break or become rate-limited without notice. Services without this label use official APIs and are more stable.\n\n" +
         "API Key\n" +
         "Shown for services that require one. Paste your key here.\n\n" +
         "Validate Key\n" +
@@ -73,9 +73,9 @@ public partial class SettingsView : UserControl
         "Custom CLPK files can be built from here. Select a ZIP containing the translation files you want your pack to use " +
         "and set the language code to have machine translated dialogue use that language. The Download URL is optional - " +
         "if your pack will have updates, enter a URL in the Download URL box where it will check for updates each time dqxclarity launches. " +
-        "If you want to use your own custom (server-side) translations, enter the URL to your GitHub repo in the " +
-        "Custom translations URL box. Note that your repo must follow the same folder/file naming scheme as the " +
-        "dqx-custom-translations repo to work properly.\n\n" +
+        "If you are hosting your own custom (server-side) translations, enter the URL to either a zip file directly " +
+        "or a hosted repository in the Custom translations URL box. Note that the zip file or your repo must follow the same folder/file naming " +
+        "scheme as the dqx-custom-translations repo to work properly. Only Github is supported as a host at this time.\n\n" +
         "The Additional Plugin Options require a plugin to function correctly which must be packaged in your CLPK file. " +
         "Do not change them if you are not using the plugin.";
 
@@ -650,7 +650,8 @@ public partial class SettingsView : UserControl
         if (win == null) return;
 
         var ok = await win.ShowConfirmAsync("Purge database",
-            "This will delete all rows from the dialog translation cache. Are you sure?");
+            $"This will delete the {_vm.TranslationLanguageLabel} rows from the dialog translation cache. " +
+            "Cached translations in other languages are kept. Are you sure?");
         if (ok)
             await _vm.PurgeDialogCacheCommand.ExecuteAsync(null);
     }

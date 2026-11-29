@@ -7,16 +7,20 @@ internal static class TranslationConstants
     public const string CustomTranslationsZipUrl =
         "https://github.com/dqx-translation-project/dqx-custom-translations/archive/refs/heads/main.zip";
 
-    // ── Custom translations repo (language pack option) ─────────────────
-    // A language pack can name its own GitHub repo to download in place of
-    // dqx-custom-translations (CLPK header field "custom_translations_url").
-    // The repo must be laid out like dqx-custom-translations (json/, csv/, ...);
-    // it is downloaded the same way, as a zip of its main branch.
+    // ── Custom translations source (language pack option) ───────────────
+    // A language pack can name its own source to download in place of
+    // dqx-custom-translations (CLPK header field "custom_translations_url"):
+    // a GitHub repo, or a direct link to a zip. Either must be laid out like
+    // dqx-custom-translations (json/, csv/, ...); the folders can sit at the
+    // top of the zip or inside one top-level folder, as in GitHub's zips.
     //
-    // Accepted forms (trailing "/" and ".git" are fine):
-    //   https://github.com/<owner>/<repo>
+    // Accepted forms:
+    //   https://<any host>/<path>.zip              -> that zip, downloaded as-is
+    //                                                 (https only; a query string is fine)
+    //   https://github.com/<owner>/<repo>          -> zip of the repo's main branch
     //   https://github.com/<repo>                  -> owner dqx-translation-project
     //   https://github.com/<owner>/<repo>/tree/<branch>  -> that branch instead of main
+    //   (trailing "/" and ".git" are fine on repo links)
     // Anything else is rejected, and dqxclarity uses the default repo.
 
     public const string DefaultCustomTranslationsOwner = "dqx-translation-project";
@@ -27,14 +31,24 @@ internal static class TranslationConstants
     private static readonly Regex RepoNamePart = new("^[A-Za-z0-9._-]+$", RegexOptions.CultureInvariant);
 
     /// <summary>
-    /// Turns a GitHub repo link into the URL of its zip download. False (and null) for a blank
-    /// or unrecognised link.
+    /// The zip to download for a custom translations link: a direct https .zip link as-is, or a
+    /// GitHub repo link turned into its zip download. False (and null) for a blank or unrecognised
+    /// link.
     /// </summary>
     public static bool TryGetCustomTranslationsZipUrl(string? repoUrl, out string? zipUrl)
     {
         zipUrl = null;
         if (string.IsNullOrWhiteSpace(repoUrl)) return false;
         if (!Uri.TryCreate(repoUrl.Trim(), UriKind.Absolute, out var uri)) return false;
+
+        // Direct zip link, any host. Checked first, so a zip on github.com (a
+        // release asset, say) isn't mistaken for a repo link.
+        if (IsDirectZipUrl(uri))
+        {
+            zipUrl = uri.GetComponents(UriComponents.HttpRequestUrl, UriFormat.UriEscaped);
+            return true;
+        }
+
         if (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp) return false;
         if (!uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase)
             && !uri.Host.Equals("www.github.com", StringComparison.OrdinalIgnoreCase)) return false;
@@ -69,8 +83,14 @@ internal static class TranslationConstants
         return true;
     }
 
-    /// <summary>The zip to download for a pack's custom translations link: the link's repo when it
-    /// is valid, otherwise the default dqx-custom-translations.</summary>
+    /// <summary>An https link whose path ends in .zip (a query string is allowed).</summary>
+    public static bool IsDirectZipUrl(Uri uri) =>
+        uri.Scheme == Uri.UriSchemeHttps
+        && !string.IsNullOrEmpty(uri.Host)
+        && uri.AbsolutePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The zip to download for a pack's custom translations link: the link's zip or repo
+    /// when it is valid, otherwise the default dqx-custom-translations.</summary>
     public static string ResolveCustomTranslationsZipUrl(string? repoUrl) =>
         TryGetCustomTranslationsZipUrl(repoUrl, out var zip) ? zip! : CustomTranslationsZipUrl;
 

@@ -85,7 +85,15 @@ namespace DqxClarity.Packets.Types;
 // Samples: docs/packets/references/alliance_member_detail_1 (シンディ),
 //          docs/packets/references/alliance_member_detail_2 (くろノコ),
 //          docs/packets/references/alliance_member_detail_3 (パンジィ),
-//          docs/packets/references/alliance_member_detail_4 (あ～にゃ)
+//          docs/packets/references/alliance_member_detail_4 (あ～にゃ),
+//          docs/packets/references/alliance_member_detail_5 (なむる, 788-byte layout)
+//
+// Layout change (2026-11-20 capture, なむる): the packet grew from 780 to 788
+// bytes. A new 4-byte value sits right after the two doubled u32s at 0x18/0x1C
+// (at 0x20), so the 8 zero bytes and everything after them -- the name
+// included -- moved 4 bytes later: the name now starts at 0x54. Another 4
+// bytes were added further on, after the name. Both layouts are accepted,
+// told apart by the packet's size.
 // Hardening (2026-11): the slot is read strictly, so if a game update moves it
 // (the bytes at the expected offset aren't null-terminated text), PacketGuard
 // passes the packet through untouched and files a mismatch report instead of
@@ -93,10 +101,14 @@ namespace DqxClarity.Packets.Types;
 // on a character boundary, never in the middle of a multi-byte character.
 public sealed class AllianceMemberDetailPacket : IPacket
 {
-    // Confirmed across all 4 samples on file: the member's name cstring
-    // always starts here.
-    private const int NameFieldOffset = 0x50;
-    private const int ExpectedSize = 780; // all four captures
+    // Known layouts: (packet size, offset of the member's name cstring).
+    // 780 bytes: samples 1-4. 788 bytes: sample 5, after a game update added
+    // a 4-byte field before the name (and another after it).
+    private static readonly (int Size, int NameOffset)[] Layouts =
+    {
+        (780, 0x50),
+        (788, 0x54),
+    };
 
     private readonly byte[] _raw;
     private readonly PacketDependencies _deps;
@@ -111,12 +123,17 @@ public sealed class AllianceMemberDetailPacket : IPacket
 
     public void Build()
     {
-        if (_raw.Length < NameFieldOffset) return;
+        var nameFieldOffset = -1;
+        foreach (var (size, nameOffset) in Layouts)
+            if (_raw.Length == size) nameFieldOffset = nameOffset;
+        if (nameFieldOffset < 0)
+            throw new PacketLayoutException(
+                $"alliance member detail: expected a {string.Join(" or ", Layouts.Select(l => l.Size))}-byte packet, " +
+                $"got {_raw.Length}", 0);
 
         var reader = new PacketReader(_raw);
-        PacketText.RequireSize(_raw, ExpectedSize, "alliance member detail");
-        PacketText.RequireFieldBoundary(_raw, NameFieldOffset, "name");
-        var header = reader.ReadBytesStrict(NameFieldOffset, "header").ToArray();
+        PacketText.RequireFieldBoundary(_raw, nameFieldOffset, "name");
+        var header = reader.ReadBytesStrict(nameFieldOffset, "header").ToArray();
         var name = reader.ReadCStringStrict("name", 256);
         // Everything after the terminator ReadCString just consumed --
         // padding out to the fixed record size, plus the rest of the

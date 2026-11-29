@@ -274,6 +274,8 @@ public partial class MainViewModel : ObservableObject
             var translation = Settings.BuildTranslationConfig();
             _runtime?.UpdateBackend(BackendFactory.Create(translation));
             _runtime?.UpdateTextOptions(translation.TextOptions);
+            // Translation caches are per language: use this Run's target language.
+            _runtime?.UpdateTranslationLanguage(translation.TargetLanguage);
             packText = translation.TextOptions;
             // Loads translation data again only if the pack's sources changed.
             _runtime?.UpdateTranslationSources(translation.CustomTranslationsUrl, translation.LanguagePackPath);
@@ -444,6 +446,9 @@ public partial class MainViewModel : ObservableObject
                 languagePackPath = Settings.ResolveActivePackPath();
             }
             catch { /* unreadable pack -> defaults */ }
+            // Translation caches are per language; set it before the startup update
+            // imports merge.xlsx rows into them.
+            _runtime.UpdateTranslationLanguage(_config.Translation.TargetLanguage);
             _runtime.Start(customTranslationsUrl, languagePackPath);
             Settings.PostInjectCallback = hProc => _runtime.InjectInto(hProc);
 

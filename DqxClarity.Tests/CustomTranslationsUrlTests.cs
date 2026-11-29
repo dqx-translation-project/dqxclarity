@@ -1,3 +1,5 @@
+using System.IO.Compression;
+using System.Text;
 using DqxClarity.Models;
 using DqxClarity.Updates;
 using Xunit;
@@ -35,7 +37,10 @@ public class CustomTranslationsUrlTests
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("github.com/my-org/my-repo")]                 // no scheme
-    [InlineData("https://gitlab.com/my-org/my-repo")]          // not GitHub
+    [InlineData("https://gitlab.com/my-org/my-repo")]          // not GitHub, not a .zip
+    [InlineData("http://example.com/translations.zip")]        // .zip, but not https
+    [InlineData("https://example.com/translations.zip.txt")]
+    [InlineData("https://example.com/download?file=translations.zip")]   // .zip only in the query
     [InlineData("https://github.com/")]                        // no repo
     [InlineData("https://github.com/my-org/my-repo/blob/main/x.json")]
     [InlineData("https://github.com/my-org/my-repo?tab=readme")]
@@ -66,4 +71,69 @@ public class CustomTranslationsUrlTests
         Assert.True(ClpkFormat.TryReadHeader(ms, out var meta, out _, out _));
         Assert.Equal("https://github.com/my-org/my-repo", meta!.CustomTranslationsUrl);
     }
+
+    // ── Direct .zip links ──
+
+    [Theory]
+    [InlineData("https://example.com/files/translations.zip")]
+    [InlineData("https://example.com/files/Translations.ZIP")]
+    [InlineData("https://cdn.example.org/a/b/c.zip?token=abc")]
+    [InlineData("https://github.com/my-org/my-repo/releases/download/v1/custom.zip")]   // not taken for a repo link
+    [InlineData("https://github.com/my-org/my-repo/archive/refs/heads/dev.zip")]
+    public void HttpsZipLinksAreUsedAsIs(string link)
+    {
+        Assert.True(TranslationConstants.TryGetCustomTranslationsZipUrl(link, out var zip));
+        Assert.Equal(link, zip);
+        Assert.Equal(link, TranslationConstants.ResolveCustomTranslationsZipUrl(link));
+    }
+
+    [Fact]
+    public void SurroundingSpacesAreIgnored() =>
+        Assert.Equal("https://example.com/t.zip",
+            TranslationConstants.ResolveCustomTranslationsZipUrl("  https://example.com/t.zip  "));
+
+    // ── Reading a downloaded zip ──
+
+    private static byte[] Zip(params (string Path, string Text)[] entries)
+    {
+        using var ms = new MemoryStream();
+        using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
+            foreach (var (path, text) in entries)
+            {
+                using var s = zip.CreateEntry(path).Open();
+                s.Write(Encoding.UTF8.GetBytes(text));
+            }
+        return ms.ToArray();
+    }
+
+    [Fact]
+    public void FoldersAtTheTopOfTheZipAreFound()
+    {
+        var parts = TranslationUpdater.ReadDownloadedCustomTranslations(
+            Zip(("json/custom_lottery_prizes.json", "{}"), ("csv/glossary.csv", "ja,en")),
+            "test.zip", CancellationToken.None);
+        Assert.Single(parts.Json);
+        Assert.Equal("ja,en", parts.GlossaryCsv);
+    }
+
+    [Fact]
+    public void FoldersInsideOneTopFolderAreFound()   // GitHub's layout
+    {
+        var parts = TranslationUpdater.ReadDownloadedCustomTranslations(
+            Zip(("dqx-custom-translations-main/json/a.json", "{}"),
+                ("dqx-custom-translations-main/csv/merge.xlsx", "x")),
+            "test.zip", CancellationToken.None);
+        Assert.Single(parts.Json);
+        Assert.NotNull(parts.MergeXlsx);
+    }
+
+    [Fact]
+    public void ADownloadThatIsNotAZipIsRejected() =>
+        Assert.Throws<InvalidDataException>(() => TranslationUpdater.ReadDownloadedCustomTranslations(
+            Encoding.UTF8.GetBytes("<html>Not Found</html>"), "test.zip", CancellationToken.None));
+
+    [Fact]
+    public void AZipWithoutTheExpectedFoldersIsRejected() =>
+        Assert.Throws<InvalidDataException>(() => TranslationUpdater.ReadDownloadedCustomTranslations(
+            Zip(("readme.txt", "hello"), ("data/other.json", "{}")), "test.zip", CancellationToken.None));
 }

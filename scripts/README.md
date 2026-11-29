@@ -107,7 +107,11 @@ Optional custom translations source:
 }
 ```
 
-- `custom_translations_url` — a GitHub repo to download server-side translations from instead of [dqx-custom-translations](https://github.com/dqx-translation-project/dqx-custom-translations). The repo must use the same folders and file names. dqxclarity downloads the zip of its `main` branch (a `/tree/<branch>` link picks another branch); `https://github.com/<repo>` with no organization means `dqx-translation-project/<repo>`. Left out, blank, or not a GitHub repo link: the default repo is used.
+- `custom_translations_url` — where to download server-side translations from instead of [dqx-custom-translations](https://github.com/dqx-translation-project/dqx-custom-translations). Either:
+  - a GitHub repo: dqxclarity downloads the zip of its `main` branch (a `/tree/<branch>` link picks another branch); `https://github.com/<repo>` with no organization means `dqx-translation-project/<repo>`; or
+  - a direct `https://` link to a `.zip` file, on any host (a GitHub release asset, your own site, ...). The `json/` and `csv/` folders can be at the top of the zip or inside a single top-level folder.
+
+  Either way the contents must use the same folders and file names as dqx-custom-translations. Left out, blank, or not one of these: the default repo is used. A download that isn't a zip, or has none of `json/*.json`, `csv/merge.xlsx` or `csv/glossary.csv`, fails with a message in the log and leaves the existing translation data as it was.
 
 ### Bundled name files
 
@@ -128,7 +132,7 @@ dqxclarity/custom-translations/
 Where dqxclarity gets its custom translations, checked in order:
 
 1. The pack has a `dqxclarity/custom-translations/` folder: only what's in it is used, and nothing is downloaded. A part that's missing is reported in the log and that data is left as it was. Saved machine translations are never removed. `ignore.py` is applied only if the pack includes it.
-2. Otherwise, the pack's `custom_translations_url` repo is downloaded.
+2. Otherwise, the pack's `custom_translations_url` (repo or .zip) is downloaded.
 3. Otherwise, the default dqx-custom-translations repo is downloaded.
 
 Bundled custom translations only change when the pack is rebuilt and updated, while the downloaded ones are the latest every launch.

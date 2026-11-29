@@ -37,8 +37,11 @@ namespace DqxClarity.Packets;
 //     ja: <item>を <collected>個 手に入れた！ 残り <remaining>個
 //         メルサン小麦を 2個 手に入れた！ 残り 3個
 //     en: Received <collected> <item>! (<remaining> Left)
-//         item from m00 'items', then 'key_items'
-//         (no capture of this one yet -- built from the template alone)
+//         item from m00 'items', then 'key_items', then the main glossary --
+//         quest-only collectables (e.g. ホンワカ羽毛, gathered for a quest
+//         whose finished item ホンワカ羽毛の束 is a key item) aren't items in
+//         the game data, so they're covered by glossary entries
+//         (capture: quest_progress_item, ホンワカ羽毛 4個, 残り 188個)
 //
 //   Acquire items (no "remaining" count)
 //     ja: <item>を <number>枚 かくとく！      (個 also accepted)
@@ -47,7 +50,7 @@ namespace DqxClarity.Packets;
 //     ja: <item>を 手に入れた！
 //         はぐメタチケットを 手に入れた！
 //     en: Received <item>!
-//         item from m00 'items', then 'key_items', as above
+//         item from m00 'items', then 'key_items', then the glossary, as above
 //
 //   A player collects items
 //     ja: <player>は <item>を <number>個 手に入れた！
@@ -328,7 +331,7 @@ public sealed class SystemLineTranslator
         m = ItemRe.Match(text);
         if (m.Success)
         {
-            var item = LookupItem(m.Groups["item"].Value);
+            var item = LookupItem(m.Groups["item"].Value) ?? LookupGlossary(m.Groups["item"].Value);
             if (item == null) return null;
             return $"Received {Digits(m, "collected")} {item}! ({Digits(m, "remaining")} Left)";
         }
@@ -336,7 +339,7 @@ public sealed class SystemLineTranslator
         m = AcquireAmountRe.Match(text);
         if (m.Success)
         {
-            var item = LookupItem(m.Groups["item"].Value);
+            var item = LookupItem(m.Groups["item"].Value) ?? LookupGlossary(m.Groups["item"].Value);
             if (item == null) return null;
             return $"Received {Digits(m, "amount")} {item}!";
         }
@@ -344,7 +347,7 @@ public sealed class SystemLineTranslator
         m = AcquireRe.Match(text);
         if (m.Success)
         {
-            var item = LookupItem(m.Groups["item"].Value);
+            var item = LookupItem(m.Groups["item"].Value) ?? LookupGlossary(m.Groups["item"].Value);
             if (item == null) return null;
             return $"Received {item}!";
         }
