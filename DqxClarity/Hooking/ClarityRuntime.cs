@@ -23,6 +23,8 @@ public sealed class ClarityRuntime : IDisposable
     private readonly DataPacketRouter.Dispatcher _dispatcher;
     private readonly MismatchReporter _mismatches;
     private readonly PacketWardenService _hook;
+    private readonly WebText.WebScreens _web;
+    private volatile string _backendName;   // stored with each web_text machine result
     private NativeLogTail? _logTail;
     private volatile bool _debugLogging; // changed live by SetDebugLogging
     private Action<string, bool>? _log;
@@ -95,6 +97,12 @@ public sealed class ClarityRuntime : IDisposable
         _hook = new PacketWardenService(HandlePacket);
         _hook.PipeClientConnected += OnPipeConnected;
         _hook.PipeError += msg => _log?.Invoke(msg, true);
+
+        // Shop and photo board text (web-API JSON, not packets), on its own pipe.
+        // Cached per translation language, like the other translation caches.
+        _backendName = backend.Name;
+        _web = new WebText.WebScreens(_translator, ClarityDb.DefaultDbPath(),
+            () => _backendName, () => _db.CacheLanguage);
     }
 
     public void SetDebugCallback(Action<string, byte[], string, byte[]?, string?> callback) => _debugPacket = callback;
@@ -144,6 +152,7 @@ public sealed class ClarityRuntime : IDisposable
     {
         backend.OnError = msg => _log?.Invoke("[translate] " + msg, true);
         _translator.UpdateBackend(backend);
+        _backendName = backend.Name;
     }
 
     // The active language pack's text settings (ClpkTextOptions): whether
@@ -196,6 +205,7 @@ public sealed class ClarityRuntime : IDisposable
     {
         PacketWardenService.EnsureExtracted();
         _hook.StartPipe();
+        _web.Start();
         _customTranslationsUrl = customTranslationsUrl;
         _languagePackPath = languagePackPath;
         _requestedSourcesKey = SourcesKey(customTranslationsUrl, languagePackPath);
@@ -350,6 +360,7 @@ public sealed class ClarityRuntime : IDisposable
         _watchCts?.Cancel();
         _logTail?.Stop();
         _hook.StopPipe();
+        _web.Stop();
     }
 
     public void Dispose()
@@ -357,6 +368,7 @@ public sealed class ClarityRuntime : IDisposable
         _watchCts?.Cancel();
         _logTail?.Dispose();
         _hook.Dispose();
+        _web.Dispose();
     }
 
     // Background watcher: polls for DQXGame.exe. On finding a new pid we haven't injected

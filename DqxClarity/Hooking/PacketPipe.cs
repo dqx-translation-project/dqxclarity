@@ -31,12 +31,16 @@ public sealed class PacketPipe : IDisposable
     public event Action<string>? Error;
 
     private readonly PacketHandler _handler;
+    private readonly string _pipeName;
     private CancellationTokenSource? _cts;
     private Task? _loop;
 
-    public PacketPipe(PacketHandler handler)
+    // pipeName: PipeName for the packet hook; WebText.WebScreens serves a second
+    // pipe, "dqxclarity_web", with the same protocol.
+    public PacketPipe(PacketHandler handler, string pipeName = PipeName)
     {
         _handler = handler;
+        _pipeName = pipeName;
     }
 
     public void Start()
@@ -66,7 +70,7 @@ public sealed class PacketPipe : IDisposable
                 try
                 {
                     server = NamedPipeServerStreamAcl.Create(
-                        PipeName,
+                        _pipeName,
                         PipeDirection.InOut,
                         maxNumberOfServerInstances: 1,
                         PipeTransmissionMode.Byte,
