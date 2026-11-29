@@ -95,3 +95,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS "glossary_index" ON "glossary" (
 CREATE UNIQUE INDEX IF NOT EXISTS "bad_strings_index" ON "bad_strings" (
 	"ja"
 );
+
+-- web-API screens (shop, photo board): one row per text and target language;
+-- source 'seed' = curated, never overwritten by machine results.
+CREATE TABLE IF NOT EXISTS "web_text" (
+	"ja"	TEXT NOT NULL,
+	"lang"	TEXT NOT NULL,
+	"en"	TEXT,
+	"source"	TEXT,
+	PRIMARY KEY("ja","lang")
+);

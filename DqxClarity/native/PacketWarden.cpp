@@ -1017,6 +1017,8 @@ static unsigned int __cdecl H_HashLookup(void* a1, unsigned int a2)
     return result;
 }
 
+#include "WebJsonHook.inl"   // web-API screens: shop, photo board top 10
+
 // ── Install thread ───────────────────────────────────────────────────────────
 //
 // Runs on a background thread (not DllMain) because DllMain runs under the
@@ -1060,6 +1062,10 @@ static DWORD WINAPI InstallThread(LPVOID arg)
         if (entry) break;
         if (!last) Sleep(1000);
     }
+
+    // Shop / photo board JSON: their own thread and hooks, so they're started
+    // whether or not the parser hook below was found.
+    StartWebJsonHooks(&mi);
 
     if (!entry) {
         Log("parser body fingerprint not found - investigate; VCE base class may have changed");
