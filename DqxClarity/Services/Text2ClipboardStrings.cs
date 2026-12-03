@@ -42,6 +42,7 @@ public static class Text2ClipboardStrings
         { "Quest 833", "おなかいっぱい" },
         { "Quest 839", "オオカミがでたぞー！" },
         { "Quest 844", "スエル" },
+        { "Quest 849", "わがこころまことなり" },
         { "Seasonal: Christmas Phrase", "メリークリスマス" },
         { "Seasonal: Halloween Phrase", "トリックオアトリート" },
         { "Seasonal: Star Festival", "だいすき" },

@@ -56,8 +56,11 @@ public sealed class PartyList2Packet : IPacket
                 : _deps.Romanizer.ToRomaji(jpName, 11);
         if (translated == jpName) return;
 
-        var en = Encoding.UTF8.GetBytes(translated);
-        if (en.Length > MaxNameBytes) en = en[..MaxNameBytes];
+        // \x04 in front of the name keeps the game from showing the GM-face icon
+        // next to it when the member speaks in chat (as EntityPacket and
+        // CommWindowListPacket do). NPC companions get it too; it's harmless there.
+        // Cut on a character boundary so prefix + name fit in MaxNameBytes.
+        var en = Encoding.UTF8.GetBytes("\x04" + PacketPatch.TruncateUtf8(translated, MaxNameBytes - 1));
 
         // Same length as the original: clear the old name (and its null), write
         // the new one, leave every other byte alone.
@@ -131,6 +134,10 @@ internal static class PartyListVariantsCommon
                 : deps.Romanizer.ToRomaji(jpName, 11);
         if (string.IsNullOrEmpty(translated) || translated == jpName) return;
 
+        // \x04 in front of the name keeps the game from showing the GM-face icon
+        // next to it when the member speaks in chat (as EntityPacket and
+        // CommWindowListPacket do). NPC companions get it too; it's harmless there.
+        translated = "\x04" + translated;
         var bytes = Encoding.UTF8.GetBytes(translated);
         var writer = new PacketWriter();
         writer.WriteBytes(header);
