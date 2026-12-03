@@ -93,9 +93,13 @@ public sealed class PartyListPacket : IPacket
                     ? npcEn
                     : _deps.Romanizer.ToRomaji(jpName, MaxNameLength);
             if (translated == jpName) continue;
-            if (translated.Length > MaxNameLength) translated = translated[..MaxNameLength];
+            // \x04 in front of the name keeps the game from showing the GM-face icon
+            // next to it when the member speaks in chat (as EntityPacket and
+            // CommWindowListPacket do). NPC companions get it too; it's harmless there.
+            // The prefix takes one of the MaxNameLength characters.
+            if (translated.Length > MaxNameLength - 1) translated = translated[..(MaxNameLength - 1)];
 
-            var enBytes = Encoding.UTF8.GetBytes(translated);
+            var enBytes = Encoding.UTF8.GetBytes("\x04" + translated);
             if (enBytes.Length > NameBufferSize) enBytes = enBytes[..NameBufferSize];
 
             for (var b = 0; b < NameBufferSize; b++)

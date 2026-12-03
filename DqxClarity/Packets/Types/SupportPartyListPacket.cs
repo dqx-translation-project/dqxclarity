@@ -78,7 +78,11 @@ public sealed class SupportPartyListPacket : IPacket
                 : _deps.Romanizer.ToRomaji(name, 11);
             if (string.IsNullOrEmpty(translated) || translated == name) continue;
 
-            var bytes = Encoding.UTF8.GetBytes(PacketPatch.TruncateUtf8(translated, NameSlotBytes - 1));
+            // \x04 in front of the name keeps the game from showing the GM-face icon
+            // next to it when the member speaks in chat (as EntityPacket and
+            // CommWindowListPacket do). NPC companions get it too; it's harmless there.
+            // Prefix + name + terminator fit in the slot.
+            var bytes = Encoding.UTF8.GetBytes("\x04" + PacketPatch.TruncateUtf8(translated, NameSlotBytes - 2));
             var newSlot = slot.ToArray();                 // keeps bytes after the old terminator
             var clearTo = Math.Max(nul, bytes.Length) + 1;
             Array.Clear(newSlot, 0, Math.Min(clearTo, NameSlotBytes));
