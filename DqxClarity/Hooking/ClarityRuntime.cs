@@ -153,6 +153,24 @@ public sealed class ClarityRuntime : IDisposable
         backend.OnError = msg => _log?.Invoke("[translate] " + msg, true);
         _translator.UpdateBackend(backend);
         _backendName = backend.Name;
+        WarmUpModel(backend);
+    }
+
+    // Local LLMs (Ollama, OpenAI-compatible servers) load their model on the
+    // first request, which can take many seconds; load it now, in the
+    // background, so the first line of dialogue doesn't wait for it. A failure
+    // is reported through OnError like any other request.
+    private void WarmUpModel(ITranslationBackend backend)
+    {
+        if (backend is Translation.Backends.VerboseLoggingBackend logged) backend = logged.Inner;
+        if (backend is not Translation.Backends.IModelWarmUp warm) return;
+        _ = Task.Run(() =>
+        {
+            var timer = Stopwatch.StartNew();
+            _log?.Invoke("Loading the translation model...", false);
+            if (warm.WarmUp())
+                _log?.Invoke($"Translation model ready ({timer.Elapsed.TotalSeconds:0.0} s).", false);
+        });
     }
 
     // The active language pack's text settings (ClpkTextOptions): whether

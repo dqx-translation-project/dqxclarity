@@ -39,6 +39,29 @@ public class ConfigService
         return result;
     }
 
+    // A setting kept on one ini line: line breaks become spaces.
+    private static string OneLine(string? text) =>
+        (text ?? "").Replace("\r\n", " ").Replace('\n', ' ').Replace('\r', ' ').Trim();
+
+    // JSON kept on one ini line: re-written compactly when it parses, otherwise
+    // (half-typed) with its line breaks turned into spaces.
+    private static string OneLineJson(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return "";
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            return System.Text.Json.JsonSerializer.Serialize(doc.RootElement, new System.Text.Json.JsonSerializerOptions
+            {
+                Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+            });
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return OneLine(json);
+        }
+    }
+
     private static bool ToBool(string? val) =>
         val is "True" or "true" or "1";
 
@@ -151,8 +174,18 @@ public class ConfigService
             TranslateService  = service,
             TranslateKey      = key,
             ChatGptModel      = t.GetValueOrDefault("chatgpt_model")      ?? "gpt-4o-mini",
+            LogTranslations   = ToBool(t.GetValueOrDefault("log_translations")),
             OllamaUrl         = t.GetValueOrDefault("ollama_url")         ?? "http://localhost:11434",
             OllamaModel       = t.GetValueOrDefault("ollama_model")       ?? "llama3",
+            OllamaPrompt      = t.GetValueOrDefault("ollama_prompt")      ?? "",
+            OllamaBatch       = ToBool(t.GetValueOrDefault("ollama_batch")),
+            OllamaParams      = t.GetValueOrDefault("ollama_params")      ?? "",
+            OpenAiCompatUrl   = t.GetValueOrDefault("openai_compat_url")  ?? "http://localhost:8080/v1",
+            OpenAiCompatModel = t.GetValueOrDefault("openai_compat_model") ?? "",
+            OpenAiCompatKey   = t.GetValueOrDefault("openai_compat_key")  ?? "",
+            OpenAiCompatPrompt = t.GetValueOrDefault("openai_compat_prompt") ?? "",
+            OpenAiCompatBatch  = ToBool(t.GetValueOrDefault("openai_compat_batch")),
+            OpenAiCompatParams = t.GetValueOrDefault("openai_compat_params") ?? "",
             LibreTranslateUrl = t.GetValueOrDefault("libretranslate_url") ?? "https://libretranslate.com",
             EnableCommunityApi = ToBool(t.GetValueOrDefault("enablecommunityapi")),
             CommunityApiKey   = t.GetValueOrDefault("communityapikey")    ?? "",
@@ -233,8 +266,19 @@ public class ConfigService
         WriteKv(sb, "translate_service",   translation.TranslateService);
         WriteKv(sb, "translate_key",       translation.TranslateKey);
         WriteKv(sb, "chatgpt_model",       translation.ChatGptModel);
+        WriteKv(sb, "log_translations",    BoolToIni(translation.LogTranslations));
         WriteKv(sb, "ollama_url",          translation.OllamaUrl);
         WriteKv(sb, "ollama_model",        translation.OllamaModel);
+        WriteKv(sb, "ollama_prompt",       OneLine(translation.OllamaPrompt));
+        WriteKv(sb, "ollama_batch",        BoolToIni(translation.OllamaBatch));
+        WriteKv(sb, "ollama_params",       OneLineJson(translation.OllamaParams));
+        WriteKv(sb, "openai_compat_url",   translation.OpenAiCompatUrl);
+        WriteKv(sb, "openai_compat_model", translation.OpenAiCompatModel);
+        WriteKv(sb, "openai_compat_key",   translation.OpenAiCompatKey);
+        // One ini line: line breaks in the prompt become spaces.
+        WriteKv(sb, "openai_compat_prompt", OneLine(translation.OpenAiCompatPrompt));
+        WriteKv(sb, "openai_compat_batch", BoolToIni(translation.OpenAiCompatBatch));
+        WriteKv(sb, "openai_compat_params", OneLineJson(translation.OpenAiCompatParams));
         WriteKv(sb, "libretranslate_url",  translation.LibreTranslateUrl);
         WriteKv(sb, "enablecommunityapi",  BoolToIni(translation.EnableCommunityApi));
         WriteKv(sb, "communityapikey",     translation.CommunityApiKey);
