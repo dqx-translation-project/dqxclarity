@@ -24,7 +24,7 @@ public partial class SettingsView : UserControl
         "Player Names - overrides how player name strings appear.\n" +
         "Mytown Names - overrides how MyTown name strings appear.\n\n" +
         "Use the + button to add a row. Enter the original Japanese name in the first column " +
-        "and the replacement name in the second column. Names are limited to 12 characters each. " +
+        "and the replacement name in the second column. Player names are limited to 10 characters each. " +
         "Use the x button to remove a row.\n\n" +
         "Click Save when done. Changes take effect on the next launch.";
 

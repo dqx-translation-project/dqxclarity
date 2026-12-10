@@ -8,13 +8,14 @@ namespace DqxClarity.Translation.Backends;
 // /v1/chat/completions endpoint. One request per phrase (keeps the system prompt small).
 public sealed class ChatGPTBackend : ITranslationBackend, IDisposable
 {
-    private static string BuildSystemPrompt(string lang) =>
+    // Shared with OpenAICompatibleBackend.
+    internal static string BuildSystemPrompt(string lang) =>
         "You are an expert translator and cultural localization specialist with deep knowledge of " +
         $"video game localization. Translate the following Dragon Quest X dialogue from Japanese to " +
         $"{lang}. Preserve the original tone, humor, personality, and emotional nuances. Adapt " +
         $"idioms and cultural references to resonate naturally with native {lang} speakers while maintaining " +
         "the fantasy RPG context. Maintain consistency in character voices and DQX-specific " +
-        "terminology. Return only the translated text with no explanation or surrounding quotes.";
+        "terminology. " + LlmShared.TagRule + " Return only the translated text with no explanation or surrounding quotes.";
 
     private readonly HttpClient _http;
     private readonly string _model;

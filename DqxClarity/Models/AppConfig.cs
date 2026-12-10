@@ -51,8 +51,19 @@ public class TranslationConfig
     public string TranslateService   { get; set; } = "none";
     public string TranslateKey       { get; set; } = "";
     public string ChatGptModel       { get; set; } = "gpt-4o-mini";
+    public bool   LogTranslations    { get; set; }   // logs/translations.log (VerboseLoggingBackend)
     public string OllamaUrl          { get; set; } = "http://localhost:11434";
     public string OllamaModel        { get; set; } = "llama3";
+    public string OllamaPrompt       { get; set; } = "";   // empty = the built-in prompt
+    public bool   OllamaBatch        { get; set; }
+    public string OllamaParams       { get; set; } = "";   // JSON object of extra request fields
+    // "OpenAI-compatible" service: any server with a /v1/chat/completions API.
+    public string OpenAiCompatUrl    { get; set; } = "http://localhost:8080/v1";
+    public string OpenAiCompatModel  { get; set; } = "";
+    public string OpenAiCompatKey    { get; set; } = "";
+    public string OpenAiCompatPrompt { get; set; } = "";   // empty = the built-in prompt
+    public bool   OpenAiCompatBatch  { get; set; }
+    public string OpenAiCompatParams { get; set; } = "";   // JSON object of extra request fields
     public string LibreTranslateUrl  { get; set; } = "https://libretranslate.com";
     public bool   EnableCommunityApi { get; set; }
     public string CommunityApiKey    { get; set; } = "";

@@ -13,8 +13,8 @@ namespace DqxClarity.Packets.Types;
 //      (SystemLineTranslator.FixedLine).
 //   2. The pick-up form below, which is specific to this packet.
 //   3. Every other template -- defeat/collect/acquire lines, a player
-//      collecting or using an item, chests transforming, running out of an
-//      item -- shared with QuestProgressPacket in SystemLineTranslator (see
+//      collecting or using an item, consuming items, chests transforming,
+//      running out of an item -- shared with QuestProgressPacket in SystemLineTranslator (see
 //      that class for the full list). That includes "<item>を 手に入れた！" with
 //      no amount, which gives "Received <item>!".
 //

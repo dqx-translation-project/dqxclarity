@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace DqxClarity.Translation;
 
 // Game-specific placeholder tags (<pc>, <%sM_NAME>, ...) are temporarily swapped
@@ -148,10 +150,32 @@ internal static class PlaceholderTags
         return text;
     }
 
-    public static string SwapBack(string text)
-    {
-        foreach (var (sigil, tag) in Backward)
-            text = text.Replace(sigil, tag);
-        return text;
-    }
+    // A sigil as a service may hand it back: with its angle brackets, without
+    // one or both ("&13_aaaaaaf" -- seen on screen in place of the player's
+    // name), with spaces inside, full-width, or HTML-escaped (&lt;&amp;7_aa&gt;).
+    // Sigils are '&', a number, an optional '_' and letters a-h (<&7_aa>, <&2a>).
+    private static readonly Regex SigilRe = new(
+        @"(?:(?:<|＜|&lt;)\s*)?[&＆](?:amp;)?\s*(\d+)\s*(_?)\s*([A-Ha-h]+)\b(?:\s*(?:>|＞|&gt;))?",
+        RegexOptions.Compiled);
+
+    private static readonly Dictionary<string, string> BackwardMap =
+        Backward.ToDictionary(b => b.Sigil, b => b.Tag, StringComparer.Ordinal);
+
+    // Every sigil back to its tag, in whatever shape it came back (SigilRe).
+    // One that isn't recognised is left as it is -- HasLeftover finds it.
+    public static string SwapBack(string text) =>
+        SigilRe.Replace(text, m =>
+            BackwardMap.TryGetValue(
+                $"<&{m.Groups[1].Value}{m.Groups[2].Value}{m.Groups[3].Value.ToLowerInvariant()}>", out var tag)
+                ? tag
+                : m.Value);
+
+    // True when the text still has something that looks like a sigil after
+    // SwapBack: the service mangled one beyond recognition, and showing the
+    // text would put "&13_aaaaaaf" on screen.
+    public static bool HasLeftover(string text) => LeftoverRe.IsMatch(text);
+
+    // Looser than SigilRe: any '&', number, '_', letters.
+    private static readonly Regex LeftoverRe = new(
+        @"[&＆](?:amp;)?\s*\d+\s*_\s*[A-Za-z]+", RegexOptions.Compiled);
 }

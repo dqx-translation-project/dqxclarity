@@ -259,6 +259,7 @@ public partial class SettingsViewModel : ObservableObject
         new("google",           "Google Translate"),
         new("libretranslate",   "LibreTranslate"),
         new("ollama",           "Ollama"),
+        new("openaicompat",     "OpenAI-compatible (custom URL)"),
         // free (alphabetical)
         new("googlefree",       "Google Translate Mobile (free)"),
         new("googletranslatepa","Google Translate API (free)"),
@@ -270,6 +271,40 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string _chatGptModel     = "gpt-4o-mini";
     [ObservableProperty] private string _ollamaUrl         = "http://localhost:11434";
     [ObservableProperty] private string _ollamaModel       = "llama3";
+    [ObservableProperty] private string _openAiCompatUrl   = "http://localhost:8080/v1";
+    [ObservableProperty] private string _openAiCompatModel = "";
+    [ObservableProperty] private string _openAiCompatKey   = "";
+    [ObservableProperty] private string _openAiCompatPrompt = "";
+    [ObservableProperty] private bool   _openAiCompatBatch;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OpenAiCompatParamsError))]
+    private string _openAiCompatParams = "";
+
+    // Shown under the model parameters box while what's typed isn't a JSON object.
+    public string OpenAiCompatParamsError
+    {
+        get
+        {
+            if (!ShowOpenAiCompatFields) return "";
+            return ParamsError(OpenAiCompatParams);
+        }
+    }
+
+    [ObservableProperty] private bool   _logTranslations;
+    [ObservableProperty] private string _ollamaPrompt = "";
+    [ObservableProperty] private bool   _ollamaBatch;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OllamaParamsError))]
+    private string _ollamaParams = "";
+
+    // Same, for the Ollama model parameters box.
+    public string OllamaParamsError => ShowOllamaFields ? ParamsError(OllamaParams) : "";
+
+    private static string ParamsError(string text)
+    {
+        DqxClarity.Translation.Backends.LlmShared.ParseParams(text, out var error);
+        return error == null ? "" : char.ToUpperInvariant(error[0]) + error[1..] + ".";
+    }
     [ObservableProperty] private string _libreTranslateUrl = "https://libretranslate.com";
     [ObservableProperty] private bool   _useCommunityApi;
     [ObservableProperty] private string _communityApiKey   = "";
@@ -279,6 +314,9 @@ public partial class SettingsViewModel : ObservableObject
 
     public bool ShowOllamaFields =>
         SelectedTranslateService?.Value == "ollama";
+
+    public bool ShowOpenAiCompatFields =>
+        SelectedTranslateService?.Value == "openaicompat";
 
     public bool ShowChatGptModel =>
         SelectedTranslateService?.Value == "chatgpt";
@@ -299,6 +337,9 @@ public partial class SettingsViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(ShowKeyField));
         OnPropertyChanged(nameof(ShowOllamaFields));
+        OnPropertyChanged(nameof(ShowOpenAiCompatFields));
+        OnPropertyChanged(nameof(OpenAiCompatParamsError));
+        OnPropertyChanged(nameof(OllamaParamsError));
         OnPropertyChanged(nameof(ShowChatGptModel));
         OnPropertyChanged(nameof(ShowLibreTranslateUrl));
         OnPropertyChanged(nameof(IsFreeService));
@@ -685,6 +726,16 @@ public partial class SettingsViewModel : ObservableObject
         _chatGptModel      = config.Translation.ChatGptModel;
         _ollamaUrl          = config.Translation.OllamaUrl;
         _ollamaModel        = config.Translation.OllamaModel;
+        _logTranslations    = config.Translation.LogTranslations;
+        _ollamaPrompt       = config.Translation.OllamaPrompt;
+        _ollamaBatch        = config.Translation.OllamaBatch;
+        _ollamaParams       = config.Translation.OllamaParams;
+        _openAiCompatUrl    = config.Translation.OpenAiCompatUrl;
+        _openAiCompatModel  = config.Translation.OpenAiCompatModel;
+        _openAiCompatKey    = config.Translation.OpenAiCompatKey;
+        _openAiCompatPrompt = config.Translation.OpenAiCompatPrompt;
+        _openAiCompatBatch  = config.Translation.OpenAiCompatBatch;
+        _openAiCompatParams = config.Translation.OpenAiCompatParams;
         _libreTranslateUrl  = config.Translation.LibreTranslateUrl;
         _useCommunityApi   = config.Translation.EnableCommunityApi;
         _communityApiKey   = config.Translation.CommunityApiKey;
@@ -847,6 +898,16 @@ public partial class SettingsViewModel : ObservableObject
             ChatGptModel       = ChatGptModel,
             OllamaUrl          = OllamaUrl,
             OllamaModel        = OllamaModel,
+            LogTranslations    = LogTranslations,
+            OllamaPrompt       = OllamaPrompt,
+            OllamaBatch        = OllamaBatch,
+            OllamaParams       = OllamaParams,
+            OpenAiCompatUrl    = OpenAiCompatUrl,
+            OpenAiCompatModel  = OpenAiCompatModel,
+            OpenAiCompatKey    = OpenAiCompatKey,
+            OpenAiCompatPrompt = OpenAiCompatPrompt,
+            OpenAiCompatBatch  = OpenAiCompatBatch,
+            OpenAiCompatParams = OpenAiCompatParams,
             LibreTranslateUrl  = LibreTranslateUrl,
             EnableCommunityApi = UseCommunityApi,
             CommunityApiKey    = CommunityApiKey,

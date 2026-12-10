@@ -52,6 +52,12 @@ namespace DqxClarity.Packets;
 //     en: Received <item>!
 //         item from m00 'items', then 'key_items', then the glossary, as above
 //
+//   Consume items
+//     ja: <item>を <number>個 消費した。      (枚 also accepted)
+//         昏冥晶を 50個 消費した。
+//     en: <number> <item> consumed.
+//         item from m00 'items', then 'key_items', then the glossary, as above
+//
 //   A player collects items
 //     ja: <player>は <item>を <number>個 手に入れた！
 //         ショウブは 海神のうろこを ３個 手に入れた！
@@ -191,6 +197,11 @@ public sealed class SystemLineTranslator
 
     private static readonly Regex AcquireRe = new(
         @"^(?<item>.+?)を\s*手に入れた！$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    // Ends in an ideographic full stop (。).
+    private static readonly Regex ConsumedRe = new(
+        @"^(?<item>.+?)を\s*(?<amount>" + Num + @")(?:個|枚)\s*消費した。$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     // "<player>は <item>を使った！" -- split by hand in TryUseItem (see there).
@@ -350,6 +361,14 @@ public sealed class SystemLineTranslator
             var item = LookupItem(m.Groups["item"].Value) ?? LookupGlossary(m.Groups["item"].Value);
             if (item == null) return null;
             return $"Received {item}!";
+        }
+
+        m = ConsumedRe.Match(text);
+        if (m.Success)
+        {
+            var item = LookupItem(m.Groups["item"].Value) ?? LookupGlossary(m.Groups["item"].Value);
+            if (item == null) return null;
+            return $"{Digits(m, "amount")} {item} consumed.";
         }
 
         m = PlayerCollectedRe.Match(text);

@@ -211,12 +211,77 @@
                                              Watermark="Model name (e.g. llama3)"
                                              Text="{Binding OllamaModel}"
                                              ToolTip.Tip="The Ollama model to use for translation."/>
+                                    <TextBox IsVisible="{Binding ShowOllamaFields}"
+                                             Watermark="Custom prompt (optional; {language} = target language)"
+                                             Text="{Binding OllamaPrompt}"
+                                             TextWrapping="Wrap"
+                                             MaxHeight="90"
+                                             ToolTip.Tip="Replaces the built-in instructions. {language} = the target language."/>
+                                    <TextBox IsVisible="{Binding ShowOllamaFields}"
+                                             Watermark="Extra JSON parameters (optional, e.g. {&quot;temperature&quot;: 0.2, &quot;num_ctx&quot;: 4096})"
+                                             Text="{Binding OllamaParams}"
+                                             TextWrapping="Wrap"
+                                             MaxHeight="90"
+                                             FontFamily="Consolas, Menlo, monospace"
+                                             ToolTip.Tip="Sent with each request, e.g. temperature, top_k, num_ctx, keep_alive."/>
+                                    <TextBlock IsVisible="{Binding OllamaParamsError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                               Text="{Binding OllamaParamsError}"
+                                               FontSize="11"
+                                               Foreground="{DynamicResource AppDanger}"
+                                               TextWrapping="Wrap"/>
+                                    <CheckBox IsVisible="{Binding ShowOllamaFields}"
+                                              Content="Translate a text's lines in one request"
+                                              IsChecked="{Binding OllamaBatch}"
+                                              ToolTip.Tip="Sends the lines as one JSON list. Faster; skipped for TranslateGemma."/>
+
+                                    <!-- OpenAI-compatible server (llama.cpp, Lemonade, LM Studio, vLLM, Ollama /v1, ...) -->
+                                    <TextBox IsVisible="{Binding ShowOpenAiCompatFields}"
+                                             Watermark="Server URL (e.g. http://localhost:8080/v1)"
+                                             Text="{Binding OpenAiCompatUrl}"
+                                             ToolTip.Tip="Your server's address: llama-server, Lemonade, LM Studio, vLLM, ..."/>
+                                    <TextBox IsVisible="{Binding ShowOpenAiCompatFields}"
+                                             Watermark="Model name (optional for llama-server)"
+                                             Text="{Binding OpenAiCompatModel}"
+                                             ToolTip.Tip="The model name, as your server lists it."/>
+                                    <TextBox IsVisible="{Binding ShowOpenAiCompatFields}"
+                                             PasswordChar="•"
+                                             Watermark="API key (optional)"
+                                             Text="{Binding OpenAiCompatKey}"
+                                             ToolTip.Tip="Only needed if your server requires one."/>
+                                    <TextBox IsVisible="{Binding ShowOpenAiCompatFields}"
+                                             Watermark="Custom prompt (optional; {language} = target language)"
+                                             Text="{Binding OpenAiCompatPrompt}"
+                                             TextWrapping="Wrap"
+                                             MaxHeight="90"
+                                             ToolTip.Tip="Replaces the built-in instructions. {language} = the target language."/>
+                                    <TextBox IsVisible="{Binding ShowOpenAiCompatFields}"
+                                             Watermark="Extra JSON parameters (optional, e.g. {&quot;temperature&quot;: 0.2, &quot;top_p&quot;: 0.9})"
+                                             Text="{Binding OpenAiCompatParams}"
+                                             TextWrapping="Wrap"
+                                             MaxHeight="90"
+                                             FontFamily="Consolas, Menlo, monospace"
+                                             ToolTip.Tip="Sent with each request, e.g. temperature, top_p, top_k, max_tokens."/>
+                                    <TextBlock IsVisible="{Binding OpenAiCompatParamsError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                               Text="{Binding OpenAiCompatParamsError}"
+                                               FontSize="11"
+                                               Foreground="{DynamicResource AppDanger}"
+                                               TextWrapping="Wrap"/>
+                                    <CheckBox IsVisible="{Binding ShowOpenAiCompatFields}"
+                                              Content="Translate a text's lines in one request"
+                                              IsChecked="{Binding OpenAiCompatBatch}"
+                                              ToolTip.Tip="Sends the lines as one JSON list. Faster; skipped for TranslateGemma."/>
 
                                     <!-- LibreTranslate instance URL -->
                                     <TextBox IsVisible="{Binding ShowLibreTranslateUrl}"
                                              Watermark="Instance URL (e.g. https://libretranslate.com)"
                                              Text="{Binding LibreTranslateUrl}"
                                              ToolTip.Tip="URL of the LibreTranslate instance to use. Can be a self-hosted instance."/>
+
+                                    <!-- Log machine translations (any service but None) -->
+                                    <CheckBox IsVisible="{Binding !IsNoneService}"
+                                              Content="Log machine translations"
+                                              IsChecked="{Binding LogTranslations}"
+                                              ToolTip.Tip="Writes each line and its translation to logs\translations.log."/>
 
                                     <!-- Validate row (deepl and google only) -->
                                     <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,4,0,0"
@@ -680,7 +745,7 @@
                     </Grid>
 
                     <TextBlock Grid.Row="1"
-                               Text="Preferred names are limited to 12 characters due to in-game limitations."
+                               Text="Preferred Player Names are limited to 10 characters due to in-game limitations."
                                FontSize="11"
                                Foreground="{DynamicResource AppMuted}"
                                Margin="0,0,0,8"
@@ -729,7 +794,7 @@
                                                          Margin="0,0,4,0"/>
                                                 <TextBox Grid.Column="1"
                                                          Text="{Binding Preferred}"
-                                                         MaxLength="12"
+                                                         MaxLength="10"
                                                          FontSize="12"
                                                          Watermark="Preferred"
                                                          Margin="0,0,4,0"/>
@@ -782,13 +847,11 @@
                                             <Grid ColumnDefinitions="*,*,Auto" Margin="0,0,0,4">
                                                 <TextBox Grid.Column="0"
                                                          Text="{Binding Japanese}"
-                                                         MaxLength="12"
                                                          FontSize="12"
                                                          Watermark="Japanese"
                                                          Margin="0,0,4,0"/>
                                                 <TextBox Grid.Column="1"
                                                          Text="{Binding Preferred}"
-                                                         MaxLength="12"
                                                          FontSize="12"
                                                          Watermark="Preferred"
                                                          Margin="0,0,4,0"/>

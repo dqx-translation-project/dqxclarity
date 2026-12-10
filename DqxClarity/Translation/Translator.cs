@@ -16,6 +16,7 @@ namespace DqxClarity.Translation;
 //   6. drop leading full-width space on new lines
 //   7. protect color tags: <color_X> -> <&color_X>
 //   8. glossary substitution (GlossaryCache.Apply)
+//   8b. inline placeholders -> sigils (PlaceholderTags.Swap): <kyodai_rel1> -> <&7_aa>, ...
 //   9. split on `<[^%&]*?>` tags; track per-fragment is_list / prepend_nl / append_nl
 //  10. send fragment text list to backend
 //  11. for each translated fragment, sanitize spaces, normalize NFKD, wrap,
@@ -28,10 +29,27 @@ namespace DqxClarity.Translation;
 // number of lines per dialogue box (where <br> page breaks go) can differ from
 // the default 3. The wrap width was always a parameter.
 //
-// There is no placeholder-tag swap (<pc> -> <&13_aaaaaae> and back) and no
-// stripping of honorifics after <pc>/<cs_pchero>/<kyodai>: the server fills name
-// tags like <pc> and <%sM_NAME> in before the text reaches us, so neither step
-// ever had anything to act on.
+// Inline placeholders -- tags the game fills with a word in the middle of a
+// sentence, such as the sibling word (<kyodai_rel1>: "sister"), names and
+// titles -- are swapped for short sigils (<&7_aa>, ...; see PlaceholderTags)
+// before the split, and back at the very end. A sigil contains '&', so the
+// split in step 9 leaves it inside its sentence: the sentence goes to the
+// service whole, and is wrapped whole, with the sigil (about as long as the
+// word the game puts there) counted where it stands. Without this, the split
+// cut the sentence in two at the tag; each half was translated and wrapped on
+// its own and glued back around the tag with no space or line break, giving
+// "...your return home.sisterPlease listen..." and lines too long for the box.
+// (Most name tags, like <pc> and <kyodai>, are filled in by the server before
+// the text reaches us, so for them the swap usually has nothing to do.)
+//
+// Services don't always hand a sigil back intact: one lost its angle brackets,
+// and "&13_aaaaaaf" showed on screen where the player's name belonged (why the
+// swap was taken out in #568). Swapping back now accepts the shapes they come
+// back in -- brackets missing, spaces inside, full-width, HTML-escaped -- and
+// if anything sigil-like is still left after that, the whole translation is
+// dropped (""): the Japanese stays on screen and nothing is cached, rather
+// than showing the code. No stripping of honorifics after
+// <pc>/<cs_pchero>/<kyodai>.
 public sealed class Translator
 {
     private static readonly Regex JpRegex = new(@"\p{IsHiragana}|\p{IsKatakana}|\p{IsCJKUnifiedIdeographs}", RegexOptions.Compiled);
@@ -136,6 +154,7 @@ public sealed class Translator
 
         output = ColorOpen.Replace(output, "<&color_$1>");
         output = _glossary.Apply(output);
+        output = PlaceholderTags.Swap(output);
 
         var pristine = output;
 
@@ -310,7 +329,9 @@ public sealed class Translator
             }
         }
 
-        return pristine;
+        // Mangled placeholder that couldn't be put back: no translation (above).
+        var restored = PlaceholderTags.SwapBack(pristine);
+        return PlaceholderTags.HasLeftover(restored) ? "" : restored;
     }
 
     private sealed class FragmentAttr
