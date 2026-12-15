@@ -18,8 +18,10 @@ public class GameLaunchService
     /// Optional postInject callback runs with the process handle still open so a
     /// caller can pipe in additional dll injections (e.g. PacketWarden from the
     /// new translation runtime).
+    /// playerNumber is the game's own, 0-based: 0-3 for the DQX launcher's
+    /// players 1-4 (settings in Players\00-03), 99 for Easy Play.
     /// </summary>
-    public void Launch(string installDir, string sessionId, int playerNumber = 1,
+    public void Launch(string installDir, string sessionId, int playerNumber = 0,
                        Action<IntPtr>? postInject = null)
     {
         var gamePath = Path.Combine(installDir, "Game", "DQXGame.exe");

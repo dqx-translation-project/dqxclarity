@@ -1134,8 +1134,15 @@ public partial class SettingsViewModel : ObservableObject
 
                 try
                 {
+                    // The game's -PlayerNumber is 0-based: the DQX launcher's players
+                    // 1-4 keep their settings in Players\00-03, and the launcher starts
+                    // player N with N - 1. Accounts here are numbered 1-4 (and 0 is the
+                    // Easy Play/trial entry), so convert at launch. Passing the number
+                    // as-is put every account in the next account's slot: shared window
+                    // position, character-select cursor and launcher name. (#508 fixed
+                    // this by numbering accounts 0-3; that was lost in #546.)
                     var gameLauncher = new GameLaunchService();
-                    gameLauncher.Launch(DqxDir, finalResult.SessionId!, SelectedAccount.Number,
+                    gameLauncher.Launch(DqxDir, finalResult.SessionId!, SelectedAccount.Number - 1,
                                         postInject: PostInjectCallback);
                 }
                 catch (Exception ex)

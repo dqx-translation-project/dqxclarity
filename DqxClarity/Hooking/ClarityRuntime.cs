@@ -337,9 +337,29 @@ public sealed class ClarityRuntime : IDisposable
         if (ok)
         {
             var pid = GetProcessId(hProcess);
-            if (pid != 0) Volatile.Write(ref _lastInjectedPid, (int)pid);
+            if (pid != 0)
+            {
+                Volatile.Write(ref _lastInjectedPid, (int)pid);
+                CheckDragonHook((int)pid, _log);
+            }
         }
         return ok;
+    }
+
+    // In the background: warns in the log when DragonHook (the game folder's
+    // version.dll) didn't load, and why (see DragonHookCheck).
+    private static void CheckDragonHook(int pid, Action<string, bool>? log)
+    {
+        if (log == null) return;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                if (await DragonHookCheck.CheckAsync(pid).ConfigureAwait(false) is { } lines)
+                    foreach (var line in lines) log(line, true);
+            }
+            catch { /* a diagnostic: never in the way */ }
+        });
     }
 
     // Final "all set" line: printed once, after BOTH the translation data update has finished
@@ -442,6 +462,8 @@ public sealed class ClarityRuntime : IDisposable
                 if (_lastInjectedPid != 0 && !procs.Any(p => p.Id == _lastInjectedPid))
                 {
                     log($"DQXGame.exe (pid {_lastInjectedPid}) exited; stopping translation runtime.", false);
+                    if (SaveRecentChanges("the game closed") is { } saved)
+                        log($"The packets dqxclarity changed last are in {saved} (useful if the game crashed).", false);
                     GameExited?.Invoke();
                     return;
                 }
@@ -471,6 +493,7 @@ public sealed class ClarityRuntime : IDisposable
                         {
                             _lastInjectedPid = pid;
                             log("Injected successfully.", false);
+                            CheckDragonHook(pid, log);
                         }
                         else
                         {
@@ -512,7 +535,8 @@ public sealed class ClarityRuntime : IDisposable
             gp.Parse(_dispatcher);
             var result = gp.ModifiedData;
 
-            if (_debugLogging && _debugPacket != null)
+            var wantDebug = _debugLogging && _debugPacket != null;
+            if (wantDebug || result != null)
             {
                 // Slice raw + modified down to just-the-packet bytes (no trailing
                 // stream remainder) so the debug grid shows exactly what GamePacket
@@ -535,8 +559,12 @@ public sealed class ClarityRuntime : IDisposable
                 }
 
                 var typeName = ExtractPacketTypeName(raw);
-                var modifiedHex = modSlice != null ? FormatHexDump(modSlice) : null;
-                _debugPacket(typeName, rawSlice, FormatHexDump(rawSlice), modSlice, modifiedHex);
+                if (modSlice != null) RememberChange(typeName, rawSlice, modSlice);
+                if (wantDebug)
+                {
+                    var modifiedHex = modSlice != null ? FormatHexDump(modSlice) : null;
+                    _debugPacket!(typeName, rawSlice, FormatHexDump(rawSlice), modSlice, modifiedHex);
+                }
             }
 
             return result;
@@ -547,6 +575,60 @@ public sealed class ClarityRuntime : IDisposable
                 _log($"[debug] packet handler error: {ex.Message}", true);
             return null;
         }
+    }
+
+    // ---- last changed packets ---------------------------------------------------
+    //
+    // The packets dqxclarity changed most recently, kept in memory. When the
+    // game closes they're written to logs/last_changed_packets.txt, so if it
+    // crashed, the packet that crashed it -- if it was one dqxclarity changed --
+    // is almost certainly among the last few there, with the original and the
+    // changed bytes side by side. (The Debug tab can't help after a crash: the
+    // log view goes back to Settings when the game exits.)
+
+    private const int RememberedChanges = 40;
+    private readonly Queue<(DateTime When, string Type, byte[] Original, byte[] Modified)> _recentChanges = new();
+
+    private void RememberChange(string type, byte[] original, byte[] modified)
+    {
+        lock (_recentChanges)
+        {
+            if (_recentChanges.Count == RememberedChanges) _recentChanges.Dequeue();
+            _recentChanges.Enqueue((DateTime.Now, type, original, modified));
+        }
+    }
+
+    // Writes the remembered packets (oldest first) and returns the file's path,
+    // or null when there are none or it couldn't be written.
+    private string? SaveRecentChanges(string reason)
+    {
+        (DateTime When, string Type, byte[] Original, byte[] Modified)[] changes;
+        lock (_recentChanges)
+        {
+            changes = _recentChanges.ToArray();
+            _recentChanges.Clear();
+        }
+        if (changes.Length == 0) return null;
+        try
+        {
+            var exeDir = Path.GetDirectoryName(Environment.ProcessPath ?? AppContext.BaseDirectory)
+                         ?? AppContext.BaseDirectory;
+            var path = Path.Combine(exeDir, "logs", "last_changed_packets.txt");
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            var sb = new System.Text.StringBuilder();
+            sb.Append($"The last {changes.Length} packets dqxclarity changed, oldest first ({reason}, {DateTime.Now:yyyy-MM-dd HH:mm:ss}).\n");
+            sb.Append("If the game crashed because of one of them, it is most likely one of the last few.\n\n");
+            for (int i = 0; i < changes.Length; i++)
+            {
+                var (when, type, original, modified) = changes[i];
+                sb.Append($"#{i + 1}  {when:HH:mm:ss.fff}  {type}  ({original.Length} bytes -> {modified.Length} bytes)\n");
+                sb.Append("original:\n").Append(FormatHexDump(original)).Append('\n');
+                sb.Append("changed to:\n").Append(FormatHexDump(modified)).Append("\n\n");
+            }
+            File.WriteAllText(path, sb.ToString());
+            return path;
+        }
+        catch { return null; }
     }
 
     private static string ExtractPacketTypeName(byte[] raw)
