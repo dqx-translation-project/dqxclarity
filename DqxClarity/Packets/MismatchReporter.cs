@@ -75,13 +75,15 @@ public sealed class MismatchReporter
             sb.Append($"time      : {DateTime.Now:yyyy-MM-dd HH:mm:ss}\n");
             sb.Append($"packet    : {name} (opcode 0x{opCode:X2}, marker 0x{marker:X4})\n");
             sb.Append($"kind      : {category}\n");
-            sb.Append($"problem   : {ex.Message}\n");
+            // The exception's type too: an unexpected error's message alone can
+            // be empty, which left a report with nothing to go on.
+            sb.Append($"problem   : {(ex is PacketLayoutException ? ex.Message : Describe(ex))}\n");
             if (ex is PacketLayoutException { Offset: { } at })
                 sb.Append($"at offset : {at} (0x{at:X})\n");
             sb.Append($"data      : {data.Length} bytes. All offsets in this report are into the data, i.e. just\n");
             sb.Append("            after the opcode + marker, which is what the packet classes use.\n");
 
-            var stack = (ex.StackTrace ?? "").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).Take(3);
+            var stack = (ex.StackTrace ?? "").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).Take(5);
             sb.Append($"raised in : {string.Join(" <- ", stack)}\n");
 
             sb.Append("\nJapanese text found in the data, and where it actually sits:\n");
@@ -117,5 +119,16 @@ public sealed class MismatchReporter
         {
             // Reporting must never get in the way of packet handling.
         }
+    }
+
+    // "TypeName: message", then each inner exception the same way.
+    internal static string Describe(Exception ex)
+    {
+        var parts = new List<string>();
+        for (var e = ex; e != null; e = e.InnerException)
+            parts.Add(string.IsNullOrWhiteSpace(e.Message)
+                ? $"{e.GetType().FullName} (no message)"
+                : $"{e.GetType().FullName}: {e.Message}");
+        return string.Join(" -> inner: ", parts);
     }
 }

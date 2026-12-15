@@ -84,13 +84,23 @@ internal static class LocaleEmulatorService
             return true;
         }
 
-        for (int i = 0; i < 20; i++)
+        // Keep trying for up to 5 seconds. A freshly started game's WOW64 kernel32
+        // often isn't enumerable within the first second while antivirus/EDR is
+        // scanning the new exe (or the injection itself); giving up at 1s reported
+        // a failure, which made the launch path kill the game and start an
+        // un-hooked copy. (#538 raised this from 1s to 5s; restored after the
+        // launcher/ -> DqxClarity/ move in #546 dropped it.) A time budget rather
+        // than an attempt count, so the 200 ms checks after a failed attempt can't
+        // stretch it much past 5s.
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        const int BudgetMs = 5000;
+        for (int i = 0; timer.ElapsedMilliseconds < BudgetMs; i++)
         {
             Thread.Sleep(50);
             var loadLibW = GetWow64LoadLibraryW(hProcess);
             if (loadLibW == 0)
             {
-                if (i == 0 || i == 19)
+                if (i == 0 || timer.ElapsedMilliseconds >= BudgetMs)
                     log?.Invoke($"attempt {i + 1}: kernel32 not yet enumerable in target (win32 err {Marshal.GetLastWin32Error()})");
                 continue;
             }

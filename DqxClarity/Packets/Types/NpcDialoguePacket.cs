@@ -1,4 +1,3 @@
-using System.IO.Hashing;
 using System.Text;
 using DqxClarity.Data;
 using DqxClarity.Translation;
@@ -209,11 +208,34 @@ public sealed class NpcDialoguePacket : IPacket
 
     // crc_value is always the full, unmasked crc32(text) -- see the class
     // doc comment for the direct proof that `bitwise` isn't a mask on this.
-    private static uint CalculateCrc(string text)
+    //
+    // The standard (zlib) CRC-32, computed here rather than with
+    // System.IO.Hashing.Crc32: that package was this one method's only use, and
+    // a user's mismatch report showed it failing inside this method (with an
+    // empty exception message) on an otherwise ordinary packet whose stored
+    // crc matched the text exactly -- every NPC line with a speaker would have
+    // been left untranslated for them. A table and a loop can't fail to load.
+    internal static uint CalculateCrc(string text)
     {
-        var crc = new Crc32();
-        crc.Append(Encoding.UTF8.GetBytes(text));
-        return BitConverter.ToUInt32(crc.GetHashAndReset());
+        var crc = 0xFFFFFFFFu;
+        foreach (var b in Encoding.UTF8.GetBytes(text))
+            crc = CrcTable[(crc ^ b) & 0xFF] ^ (crc >> 8);
+        return ~crc;
+    }
+
+    private static readonly uint[] CrcTable = BuildCrcTable();
+
+    private static uint[] BuildCrcTable()
+    {
+        var table = new uint[256];
+        for (uint i = 0; i < 256; i++)
+        {
+            var c = i;
+            for (var k = 0; k < 8; k++)
+                c = (c & 1) != 0 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+            table[i] = c;
+        }
+        return table;
     }
 
     private string? TranslateText(string original, string npcName)
