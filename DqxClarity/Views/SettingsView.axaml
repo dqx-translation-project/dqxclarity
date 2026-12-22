@@ -277,12 +277,6 @@
                                              Text="{Binding LibreTranslateUrl}"
                                              ToolTip.Tip="URL of the LibreTranslate instance to use. Can be a self-hosted instance."/>
 
-                                    <!-- Log machine translations (any service but None) -->
-                                    <CheckBox IsVisible="{Binding !IsNoneService}"
-                                              Content="Log machine translations"
-                                              IsChecked="{Binding LogTranslations}"
-                                              ToolTip.Tip="Writes each line and its translation to logs\translations.log."/>
-
                                     <!-- Validate row (deepl and google only) -->
                                     <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,4,0,0"
                                                 IsVisible="{Binding ShowValidateButton}">
@@ -322,6 +316,9 @@
                                     <CheckBox Content="Enable Debug Logging"
                                               IsChecked="{Binding DebugLogging}"
                                               ToolTip.Tip="Enables more verbose logging."/>
+                                    <CheckBox Content="Log Machine Translations"
+                                              IsChecked="{Binding LogTranslations}"
+                                              ToolTip.Tip="Writes each line and its translation to logs\translations.log."/>
                                     <Button Command="{Binding OpenLogFolderCommand}"
                                             ToolTip.Tip="Open the logs folder in file explorer.">Open Log Folder</Button>
                                 </StackPanel>
