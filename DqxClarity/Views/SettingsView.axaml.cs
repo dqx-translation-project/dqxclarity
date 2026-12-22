@@ -83,6 +83,10 @@ public partial class SettingsView : UserControl
         "Enable Debug Logging\n" +
         "Turns on verbose diagnostic output written to the log file. Leave this off during normal play " +
         "and enable it only when troubleshooting a problem or when a developer asks you to collect extra information.\n\n" +
+        "Log Machine Translations\n" +
+        "Logs machine translated dialogue to a text file. Useful if translation quality needs to be easily checked " +
+        "when, for example, using a local LLM. This setting does not affect the already-existing functionality to " +
+        "cache translations to a local database.\n\n" +
         "Open Log Folder\n" +
         "Opens the folder where dqxclarity stores its log files in your file explorer, " +
         "so you can quickly find and attach them when reporting issues.";
