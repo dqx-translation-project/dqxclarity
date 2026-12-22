@@ -486,7 +486,7 @@ static const uint32_t KNOWN_PACKETS[] = {
     0x4e7e96, 0x4e994b, 0x4ea7aa, 0x5c131e, 0x5d0ca1, 0x5d2562, 0x5d374a,
     0x5da446, 0x5df8e1, 0x8e732b, 0x8eee25, 0x95732b, 0x95c9e3, 0xa13bd0,
     0xa17e96, 0xaae535, 0x750e23, 0x5d9daa,
-    0x33dc32, 0x33b543,   // HappyLotteryInfo, HappyLotteryName
+    0x33dc32, 0x33b543,
 };
 static const int KNOWN_PACKETS_COUNT = sizeof(KNOWN_PACKETS) / sizeof(KNOWN_PACKETS[0]);
 
