@@ -15,6 +15,7 @@ public class LauncherConfig
     public string Theme { get; set; } = "rosie";
     public bool SeenWelcomeMessage { get; set; }
     public bool BannerCollapsed { get; set; }
+    public bool AutoUpdateOnLaunch { get; set; }
 
     // ── Language packs (CLPK / DragonHook) ─────────────────────────────
     public bool LanguagePackFirstRunDone { get; set; }

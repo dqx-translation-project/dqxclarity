@@ -226,6 +226,7 @@ public class ConfigService
                 BannerCollapsed          = ToBool(l.GetValueOrDefault("bannercollapsed")),
                 LanguagePackFirstRunDone = ToBool(l.GetValueOrDefault("languagepackfirstrundone")),
                 AutomaticLanguagePackUpdates = ToBoolDefaultTrue(l, "automaticlanguagepackupdates"),
+                AutoUpdateOnLaunch       = ToBool(l.GetValueOrDefault("autoupdateonlaunch")),
                 DisableTranslations      = ToBool(l.GetValueOrDefault("disabletranslations")?.ToLowerInvariant()),
                 ActiveLanguagePacks      = (l.GetValueOrDefault("activelanguagepacks") ?? "")
                     .Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -316,6 +317,7 @@ public class ConfigService
         WriteKv(sb, "bannercollapsed",          bannerCollapsed);
         WriteKv(sb, "languagepackfirstrundone", langPackFirstRun);
         WriteKv(sb, "automaticlanguagepackupdates", BoolToIni(launcher.AutomaticLanguagePackUpdates));
+        WriteKv(sb, "autoupdateonlaunch",       BoolToIni(launcher.AutoUpdateOnLaunch));
         WriteKv(sb, "activelanguagepacks",       string.Join('|', launcher.ActiveLanguagePacks));
         if (disableTranslations != null)
             WriteKv(sb, "disabletranslations",   disableTranslations);
@@ -404,6 +406,9 @@ public class ConfigService
 
     public void SaveAutomaticLanguagePackUpdates(bool value) =>
         UpdateIniValue(ConfigPath(), "launcher", "automaticlanguagepackupdates", BoolToIni(value));
+
+    public void SaveAutoUpdateOnLaunch(bool value) =>
+        UpdateIniValue(ConfigPath(), "launcher", "autoupdateonlaunch", BoolToIni(value));
 
     /// <summary>Writes the runtime translation target (highest-priority active language pack) into
     /// the [translation] section.</summary>

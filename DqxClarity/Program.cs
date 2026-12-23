@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using Avalonia;
 using Avalonia.Win32;
+using DqxClarity.Services;
 
 namespace DqxClarity;
 
@@ -11,6 +12,9 @@ internal sealed class Program
     [DllImport("user32.dll")]   private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
     [DllImport("user32.dll")]   private static extern bool SetForegroundWindow(IntPtr hWnd);
     [DllImport("shell32.dll")]  private static extern int SetCurrentProcessExplicitAppUserModelID([MarshalAs(UnmanagedType.LPWStr)] string appId);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int MessageBoxW(IntPtr hWnd, string text, string caption, uint type);
+
+    private const uint MB_OK_ICONERROR = 0x00000010;
 
     private const int SW_RESTORE = 9;
 
@@ -24,6 +28,16 @@ internal sealed class Program
                 try { File.Delete(bak); break; }
                 catch { Thread.Sleep(200); }
             }
+
+        // Refuse to start from a OneDrive-synced folder -- see OneDriveCheck.
+        // Checked before anything (Avalonia, the database, logs) touches the
+        // folder. A plain message box, since the UI isn't up yet.
+        var exeDir = Path.GetDirectoryName(Environment.ProcessPath ?? "") ?? "";
+        if (exeDir.Length > 0 && OneDriveCheck.FindContainingOneDrive(exeDir) is { } oneDrive)
+        {
+            MessageBoxW(IntPtr.Zero, OneDriveCheck.Message(exeDir, oneDrive), "dqxclarity", MB_OK_ICONERROR);
+            return;
+        }
 
         SetCurrentProcessExplicitAppUserModelID("dqxclarity.launcher");
 
