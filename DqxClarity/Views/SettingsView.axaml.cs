@@ -45,7 +45,11 @@ public partial class SettingsView : UserControl
         "categories, so you can leave any of them untranslated:\n\n" +
         "Player Nameplates - nameplates of you and other players.\n" +
         "NPC Nameplates - nameplates of NPCs, AI party members, and fellow monsters.\n" +
-        "Monster Nameplates - nameplates of monsters, including scoutable monsters.";
+        "Monster Nameplates - nameplates of monsters, including scoutable monsters.\n\n" +
+        "Update automatically on launch\n" +
+        "Checks for a new version of dqxclarity every time it starts and installs it straight away, without asking. " +
+        "dqxclarity restarts into the new version (and still runs the game if it was started to do so). " +
+        "The update is skipped if Dragon Quest X is already running; the Update button appears instead.";
 
     private const string GeneralApiHelpText =
         "Translation Service\n" +
@@ -890,19 +894,6 @@ public partial class SettingsView : UserControl
         var confirmed = await win.ShowUpdateAsync(_vm.UpdateInfo);
         if (!confirmed) return;
 
-        var progressDlg = new UpdateProgressDialog();
-        win.ShowNonDismissableOverlay(progressDlg);
-
-        var svc = new UpdateService();
-        var progress = new Progress<(long received, long total)>(p =>
-            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                progressDlg.UpdateProgress(p.received, p.total)));
-
-        try { await svc.RunUpdaterAsync(_vm.UpdateInfo.Version, progress); }
-        catch { }
-
-        // Only reached if update failed (success exits the process)
-        win.DismissOverlay();
-        await win.ShowInfoAsync("Update failed", "The update could not be completed. Please try again or download from GitHub manually.");
+        await win.RunUpdateAsync(_vm.UpdateInfo);
     }
 }

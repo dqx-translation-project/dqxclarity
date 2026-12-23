@@ -197,6 +197,17 @@ public partial class SettingsViewModel : ObservableObject
         try { _cfg.SaveAutomaticLanguagePackUpdates(value); } catch { }
     }
 
+    // dqxclarity itself (not language packs): check for a new release on every
+    // launch and install it without asking. Saved immediately, like
+    // AutomaticUpdates, since it's read at the next launch whether or not the
+    // user clicks Run in between. See MainViewModel's startup.
+    [ObservableProperty] private bool _autoUpdateOnLaunch;
+
+    partial void OnAutoUpdateOnLaunchChanged(bool value)
+    {
+        try { _cfg.SaveAutoUpdateOnLaunch(value); } catch { }
+    }
+
     /// <summary>
     /// Run on startup (fire-and-forget). When automatic updates are enabled, checks every pack with
     /// a download URL and silently downloads + applies any that changed (sha-verified), re-extracting
@@ -715,6 +726,7 @@ public partial class SettingsViewModel : ObservableObject
         _selectedTheme     = config.Launcher.Theme;
         _characterImage    = LoadCharacterImage(_selectedTheme);
         _automaticUpdates    = config.Launcher.AutomaticLanguagePackUpdates;
+        _autoUpdateOnLaunch  = config.Launcher.AutoUpdateOnLaunch;
         foreach (var fileName in config.Launcher.ActiveLanguagePacks)
             _savedActiveLanguagePacks.Add(fileName);
         try { _languagePacks.EnsureSourceLanguagePacksFolder(); } catch { }
@@ -1021,6 +1033,11 @@ public partial class SettingsViewModel : ObservableObject
             DirectLogin              = DirectLogin,
             DirectLoginAccountNumber = SelectedAccount?.Number ?? 0,
             Theme                    = SelectedTheme,
+            // Save() writes these two straight from this object too, so leaving
+            // them unset would reset them on every Run (AutomaticLanguagePackUpdates
+            // to its default of true, AutoUpdateOnLaunch to false).
+            AutomaticLanguagePackUpdates = AutomaticUpdates,
+            AutoUpdateOnLaunch       = AutoUpdateOnLaunch,
             // ConfigService.Save() writes this field straight from whatever's on this
             // object -- it doesn't fall back to the existing ini value the way
             // seenwelcomemessage/bannercollapsed/languagepackfirstrundone do (matches

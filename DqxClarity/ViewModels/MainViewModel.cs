@@ -92,33 +92,78 @@ public partial class MainViewModel : ObservableObject
         // before RunRequested fires.
         EnsureNativeRuntime();
 
-        if (autoRun)
+        if (config.Launcher.AutoUpdateOnLaunch)
         {
-            // Trigger the full run flow (respects DirectLogin, SimultaneousLaunch,
-            // missing-key prompts, etc.) — same path as the Run button. Async
-            // posted on the UI thread so we don't block constructor return.
+            // "Update automatically on launch": the update check has to finish
+            // before an autorun (/r) starts the game, since installing restarts
+            // dqxclarity. Posted so the window exists first.
             Avalonia.Threading.Dispatcher.UIThread.Post(async () =>
+                await AutoUpdateThenRunAsync(updateSvc, autoRun));
+        }
+        else
+        {
+            if (autoRun)
             {
-                await Settings.Run();
+                // Trigger the full run flow (respects DirectLogin, SimultaneousLaunch,
+                // missing-key prompts, etc.) — same path as the Run button. Async
+                // posted on the UI thread so we don't block constructor return.
+                Avalonia.Threading.Dispatcher.UIThread.Post(async () => await AutoRunAsync());
+            }
 
-                if (Window != null)
-                    Window.WindowState = Avalonia.Controls.WindowState.Minimized;
+            // Check for updates in background (don't block startup)
+            _ = Task.Run(async () =>
+            {
+                var info = await updateSvc.CheckAsync();
+                if (info != null)
+                    Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                    {
+                        Settings.SetUpdateInfo(info);
+                    });
             });
         }
 
-        // Check for updates in background (don't block startup)
-        _ = Task.Run(async () =>
-        {
-            var info = await updateSvc.CheckAsync();
-            if (info != null)
-                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                {
-                    Settings.SetUpdateInfo(info);
-                });
-        });
-
         // Load rotation banners in background
         _ = Task.Run(LoadBannersAsync);
+    }
+
+    private async Task AutoRunAsync()
+    {
+        await Settings.Run();
+
+        if (Window != null)
+            Window.WindowState = Avalonia.Controls.WindowState.Minimized;
+    }
+
+    // Checks for a dqxclarity release and, when it's newer than this build,
+    // installs it straight away. A successful install restarts dqxclarity into
+    // the new version (passing /r along, so an autorun still runs the game) and
+    // never returns here. Skipped -- leaving just the Update button -- when the
+    // game is already running, so an update never pulls dqxclarity out from
+    // under a game session. Any failure falls through to the normal startup.
+    private async Task AutoUpdateThenRunAsync(UpdateService updateSvc, bool autoRun)
+    {
+        UpdateInfo? info = null;
+        try { info = await Task.Run(() => updateSvc.CheckAsync()); } catch { }
+
+        if (info != null)
+        {
+            Settings.SetUpdateInfo(info);
+            if (UpdateService.IsNewer(info) && !IsGameRunning() && Window is Views.MainWindow win)
+                await win.RunUpdateAsync(info, autoRun ? "/r" : null);
+        }
+
+        if (autoRun) await AutoRunAsync();
+    }
+
+    private static bool IsGameRunning()
+    {
+        try
+        {
+            var procs = System.Diagnostics.Process.GetProcessesByName("DQXGame");
+            foreach (var p in procs) p.Dispose();
+            return procs.Length > 0;
+        }
+        catch { return false; }
     }
 
     private async Task LoadBannersAsync()

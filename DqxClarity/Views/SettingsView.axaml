@@ -157,6 +157,9 @@
                                     <CheckBox Content="Monster Nameplates"
                                               IsChecked="{Binding NameplatesMonster}"
                                               ToolTip.Tip="Transliterates monster nameplates to English."/>
+                                    <CheckBox Content="Update automatically on launch"
+                                              IsChecked="{Binding AutoUpdateOnLaunch}"
+                                              ToolTip.Tip="Checks for a new version of dqxclarity on every launch and installs it without asking."/>
                                 </StackPanel>
                             </Border>
 

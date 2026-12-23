@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using DqxClarity.Models;
+using DqxClarity.Services;
 using DqxClarity.ViewModels;
 
 namespace DqxClarity.Views;
@@ -301,6 +302,34 @@ public partial class MainWindow : Window
         _overlayDismissAction = () => { HideOverlay(); tcs.TrySetResult(false); };
         ShowOverlay(dlg);
         return await tcs.Task;
+    }
+
+    // Downloads and installs a dqxclarity update with the progress overlay up.
+    // On success the process restarts into the new version and this never
+    // returns; on failure the overlay is replaced by an explanation and it
+    // returns normally. Used by the Update button (after ShowUpdateAsync) and by
+    // the automatic update on launch.
+    internal async Task RunUpdateAsync(UpdateInfo info, string? restartArgs = null)
+    {
+        var progressDlg = new UpdateProgressDialog();
+        ShowNonDismissableOverlay(progressDlg);
+
+        var svc = new UpdateService();
+        var progress = new Progress<(long received, long total)>(p =>
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                progressDlg.UpdateProgress(p.received, p.total)));
+
+        string? blocked = null;
+        try { await svc.RunUpdaterAsync(info.Version, progress, restartArgs); }
+        catch (UpdateBlockedException ex) { blocked = ex.Message; }
+        catch { }
+
+        // Only reached if update failed (success exits the process)
+        DismissOverlay();
+        if (blocked != null)
+            await ShowInfoAsync("Update not started", blocked);
+        else
+            await ShowInfoAsync("Update failed", "The update could not be completed. Please try again or download from GitHub manually.");
     }
 
     internal async Task ShowErrorDetailAsync(string detail)
