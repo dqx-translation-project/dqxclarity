@@ -53,6 +53,15 @@ public sealed class PlayerRoster
             _entries[entry.CharacterId] = entry;
     }
 
+    // Replaces one character's sibling name after an in-game rename (see
+    // SiblingNameChangePacket). False when that character isn't in the roster.
+    public bool RenameSibling(uint characterId, string jaSiblingName)
+    {
+        if (!_entries.TryGetValue(characterId, out var found)) return false;
+        _entries[characterId] = found with { JaSiblingName = jaSiblingName };
+        return true;
+    }
+
     public bool TryGet(uint characterId, out CharacterRosterEntry entry)
     {
         if (_entries.TryGetValue(characterId, out var found))
@@ -154,6 +163,25 @@ public sealed class PlayerContext
         TryActivate(deps);
     }
 
+    // Called by SiblingNameChangePacket when the game confirms a sibling
+    // rename. Only your own sibling can be renamed, so it applies to the
+    // active character (the packet's u32 isn't reliably that character's id --
+    // see SiblingNameChangePacket). The roster entry is updated so later
+    // activations keep the new name, then everything built from <snplacehold>
+    // (story_so_far, dialog, bad_strings, the m00 dicts) is rebuilt right away
+    // via ForceReactivate. This runs synchronously inside the packet handler,
+    // so any dialogue packet that follows the rename is only handled once the
+    // rebuild is done. False when no character has been identified yet this
+    // session (nothing to rebuild; the next activation reads the roster) or
+    // the name hasn't changed.
+    public bool ApplySiblingRename(string jaSiblingName, PacketDependencies deps)
+    {
+        if (CharacterId is not { } id || JaSiblingName == jaSiblingName) return false;
+        if (!deps.PlayerRoster.RenameSibling(id, jaSiblingName)) return false;
+        ForceReactivate(deps);
+        return true;
+    }
+
     private void TryActivate(PacketDependencies deps)
     {
         if (_pendingEntityId is not { } id) return;
@@ -181,6 +209,11 @@ public sealed class PlayerContext
         EnSiblingName = enSiblingName;
         Relationship = relationship;
     }
+
+    // A Japanese player/sibling name in English: local_player_names first, then
+    // romaji. Also used by SiblingNameChangePacket.
+    internal static string ResolveName(string japanese, PacketDependencies deps) =>
+        ResolveName(japanese, deps.M00Dict("local_player_names"), deps);
 
     private static string ResolveName(string japanese, Dictionary<string, string> dict, PacketDependencies deps)
     {
