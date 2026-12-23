@@ -48,9 +48,11 @@ public class SiblingNameChangeTests
     {
         var data = ReferenceCaptures.Load("sibling_name_change").Data;
         var deps = TestDependencies.Create(new IdentityRomanizer());
-        deps.M00Dict("local_player_names")["サトシ"] = "Satoshi";
         deps.PlayerRoster.Update([new CharacterRosterEntry(CharacterId, "シュウブ", "メポ", 3)]);
         deps.PlayerContext.NotifyEntityId(CharacterId, deps);
+        // Only after activation: activating drops the m00 dict cache, which
+        // would take an entry added to the cached dict before it along with it.
+        deps.M00Dict("local_player_names")["サトシ"] = "Satoshi";
 
         var packet = new SiblingNameChangePacket(data, deps);
         packet.Build();
