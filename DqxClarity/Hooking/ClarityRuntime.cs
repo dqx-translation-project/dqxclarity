@@ -74,7 +74,7 @@ public sealed class ClarityRuntime : IDisposable
             Db = _db,
             Translator = _translator,
             Romanizer = new WanaKanaRomanizer(),  // p/invokes wanakana.dll; falls back to passthrough if missing
-            TranslatePlayerNameplates = translatePlayerNameplates,
+            TranslatePlayerNames = translatePlayerNameplates,
             TranslateNpcNameplates = translateNpcNameplates,
             TranslateMonsterNameplates = translateMonsterNameplates,
         };
@@ -128,7 +128,7 @@ public sealed class ClarityRuntime : IDisposable
     // else reads them except EntityPacket.Build().)
     public void UpdateNameplateSettings(bool translatePlayerNameplates, bool translateNpcNameplates, bool translateMonsterNameplates)
     {
-        _deps.TranslatePlayerNameplates = translatePlayerNameplates;
+        _deps.TranslatePlayerNames = translatePlayerNameplates;
         _deps.TranslateNpcNameplates = translateNpcNameplates;
         _deps.TranslateMonsterNameplates = translateMonsterNameplates;
     }

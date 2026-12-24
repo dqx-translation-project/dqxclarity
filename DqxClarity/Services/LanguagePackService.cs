@@ -685,7 +685,19 @@ public class LanguagePackService
         return extracted;
     }
 
+    // Serializes every change to Game\mods (rebuilds, the completeness check on
+    // Run). The automatic pack update at startup rebuilds Game\mods in the
+    // background; without this a Run clicked (or autorun) meanwhile could check
+    // or launch against a half-rebuilt folder. Static: every LanguagePackService
+    // instance shares the one Game\mods.
+    private static readonly object ModsLock = new();
+
     public int RebuildGameModsFolder(string installDir, IEnumerable<LanguagePack> activeLanguagePacks)
+    {
+        lock (ModsLock) return RebuildGameModsFolderLocked(installDir, activeLanguagePacks);
+    }
+
+    private int RebuildGameModsFolderLocked(string installDir, IEnumerable<LanguagePack> activeLanguagePacks)
     {
         EnsureGameModsFolder(installDir);
 
@@ -706,15 +718,77 @@ public class LanguagePackService
 
     /// <summary>Reads the named packs from the source folder and rebuilds Game\mods from them.
     /// Lets the run/dir-set paths apply the saved active selection without the scanned UI list.</summary>
-    public int RebuildGameModsFromActive(string installDir, IEnumerable<string> activeFileNames)
-    {
-        var packs = activeFileNames
+    public int RebuildGameModsFromActive(string installDir, IEnumerable<string> activeFileNames) =>
+        RebuildGameModsFolder(installDir, ReadActivePacks(activeFileNames));
+
+    private List<LanguagePack> ReadActivePacks(IEnumerable<string> activeFileNames) =>
+        activeFileNames
             .Select(fn => Path.Combine(SourceLanguagePacksDir(), fn))
             .Where(File.Exists)
             .Select(ReadLanguagePack)
             .Where(p => p.CanActivate)
             .ToList();
-        return RebuildGameModsFolder(installDir, packs);
+
+    /// <summary>
+    /// Run-time safety net: checks that every file the active packs put into Game\mods is there,
+    /// with the size and timestamp the pack has for it, and rebuilds Game\mods from the packs when anything is missing
+    /// or different. Returns the number of files extracted, or null when nothing needed fixing.
+    /// Game\mods can end up incomplete when a rebuild is interrupted -- most likely the automatic
+    /// pack update deleting the old files while the game holds some of them open, which throws
+    /// before the new ones are extracted -- and the game then starts with no UI translations.
+    /// Must only be called while the game isn't running (its open files can't be replaced).
+    /// </summary>
+    public int? EnsureGameModsFolderComplete(string installDir, IEnumerable<string> activeFileNames)
+    {
+        lock (ModsLock)
+        {
+            var packs = ReadActivePacks(activeFileNames);
+            if (packs.Count == 0 || IsGameModsFolderComplete(installDir, packs)) return null;
+            return RebuildGameModsFolderLocked(installDir, packs);
+        }
+    }
+
+    private static bool IsGameModsFolderComplete(string installDir, IReadOnlyList<LanguagePack> packs)
+    {
+        var modsDir = GameModsDir(installDir);
+        if (!Directory.Exists(modsDir)) return false;
+
+        // Later packs overwrite earlier ones' files (extraction order), so what's
+        // expected at each path is the last pack's entry. Size and timestamp are
+        // compared rather than contents, to keep this instant: ExtractToFile
+        // stamps each file with its entry's time, so a file from an older pack
+        // version (same name, maybe even the same size) still shows as stale.
+        var expected = new Dictionary<string, (long Length, DateTimeOffset Time)>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            foreach (var pack in packs)
+            {
+                var (payload, _) = ClpkFormat.OpenPayload(pack.Path);
+                using var _payload = payload;
+                using var archive = new ZipArchive(payload, ZipArchiveMode.Read);
+                foreach (var entry in archive.Entries)
+                {
+                    var normalizedEntry = NormalizeZipPath(entry.FullName);
+                    if (string.IsNullOrWhiteSpace(normalizedEntry) || string.IsNullOrEmpty(entry.Name)) continue;
+                    if (Updates.TranslationConstants.IsPackDataEntry(normalizedEntry)) continue;
+                    expected[normalizedEntry] = (entry.Length, entry.LastWriteTime);
+                }
+            }
+        }
+        catch
+        {
+            return false; // unreadable pack: let the rebuild report the real error
+        }
+
+        foreach (var (rel, (length, time)) in expected)
+        {
+            var file = new FileInfo(Path.Combine(modsDir, rel));
+            if (!file.Exists || file.Length != length) return false;
+            // ExtractToFile writes the entry's DateTime as local time; zip timestamps
+            // have 2-second resolution, so allow a little slack.
+            if (Math.Abs((file.LastWriteTime - time.DateTime).TotalSeconds) > 2) return false;
+        }
+        return true;
     }
 
     private static void ValidateNoOutputConflicts(IReadOnlyList<LanguagePack> activeLanguagePacks)

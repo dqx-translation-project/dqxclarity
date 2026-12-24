@@ -81,10 +81,10 @@ public sealed class MemoryMailContentPacket : IPacket
 
         var conciergeDict = _deps.M00Dict("custom_concierge_mail_names");
         var npcDict = _deps.NpcNameDict();
-        var playerDict = _deps.M00Dict("local_player_names");
+        var playerDict = _deps.PlayerNameDict();
         var mailDict = _deps.M00Dict("custom_mail");
 
-        var resolvedName = ResolveMailName(name, conciergeDict, npcDict, playerDict, _deps.Romanizer);
+        var resolvedName = ResolveMailName(name, conciergeDict, npcDict, playerDict, _deps.PlayerNameRomanizer);
         var resolvedBody = mailDict.TryGetValue(body, out var known) && !string.IsNullOrEmpty(known)
             ? known
             : body;

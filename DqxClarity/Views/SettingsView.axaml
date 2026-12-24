@@ -148,9 +148,9 @@
                                         <TextBlock Classes="legend" Text="Configuration" Margin="0" VerticalAlignment="Center"/>
                                         <Button Classes="ghost" FontSize="11" Padding="2,0" VerticalAlignment="Center" Click="OnGeneralConfigHelpClick">?</Button>
                                     </StackPanel>
-                                    <CheckBox Content="Player Nameplates"
+                                    <CheckBox Content="Player Names"
                                               IsChecked="{Binding NameplatesPlayer}"
-                                              ToolTip.Tip="Transliterates player nameplates to English."/>
+                                              ToolTip.Tip="Transliterates player names to English: nameplates, party and friend lists, mail, and other menus."/>
                                     <CheckBox Content="NPC Nameplates"
                                               IsChecked="{Binding NameplatesNpc}"
                                               ToolTip.Tip="Transliterates NPC, AI party member, and fellow monster nameplates to English."/>

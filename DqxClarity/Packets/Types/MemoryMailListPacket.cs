@@ -119,13 +119,13 @@ public sealed class MemoryMailListPacket : IPacket
 
         var conciergeDict = _deps.M00Dict("custom_concierge_mail_names");
         var npcDict = _deps.NpcNameDict();
-        var playerDict = _deps.M00Dict("local_player_names");
+        var playerDict = _deps.PlayerNameDict();
         var mailDict = _deps.M00Dict("custom_mail");
 
         var patch = new PacketPatch(_raw);
         foreach (var (name, body) in records)
         {
-            var newName = ResolveMailName(name.Text, conciergeDict, npcDict, playerDict, _deps.Romanizer);
+            var newName = ResolveMailName(name.Text, conciergeDict, npcDict, playerDict, _deps.PlayerNameRomanizer);
             if (newName != name.Text && MailSenderNamePacket.FitsNameBuffer(name.Text, newName))
                 patch.ReplaceText(name.Start, name.Length, newName);
 

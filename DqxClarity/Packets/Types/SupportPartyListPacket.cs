@@ -56,7 +56,7 @@ public sealed class SupportPartyListPacket : IPacket
             throw new PacketLayoutException(
                 $"{count} members should make a {expected}-byte packet, got {_raw.Length}", HeaderBytes);
 
-        var dict = _deps.M00Dict("local_player_names");
+        var dict = _deps.PlayerNameDict();
         var patch = new PacketPatch(_raw);
         var pos = HeaderBytes;
         for (var i = 0; i < count; i++)
@@ -75,7 +75,7 @@ public sealed class SupportPartyListPacket : IPacket
 
             var translated = dict.TryGetValue(name, out var en) && !string.IsNullOrEmpty(en)
                 ? en
-                : _deps.Romanizer.ToRomaji(name, 11);
+                : _deps.PlayerNameRomanizer.ToRomaji(name, 11);
             if (string.IsNullOrEmpty(translated) || translated == name) continue;
 
             // \x04 in front of the name keeps the game from showing the GM-face icon

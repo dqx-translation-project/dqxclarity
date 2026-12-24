@@ -117,10 +117,10 @@ public sealed class ItemHistoryNameListPacket : IPacket
     {
         if (string.IsNullOrEmpty(japanese) || !Translator.IsTextJapanese(japanese)) return japanese;
 
-        var playerDict = _deps.M00Dict("local_player_names");
+        var playerDict = _deps.PlayerNameDict();
         if (playerDict.TryGetValue(japanese, out var known) && !string.IsNullOrEmpty(known)) return known;
 
-        return _deps.Romanizer.ToRomaji(japanese);
+        return _deps.PlayerNameRomanizer.ToRomaji(japanese);
     }
 
     // Cuts to at most `max` bytes without splitting a utf-8 sequence.

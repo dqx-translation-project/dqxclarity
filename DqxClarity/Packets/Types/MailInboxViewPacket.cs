@@ -147,7 +147,7 @@ public sealed class MailInboxViewPacket : IPacket
 
         var conciergeDict = _deps.M00Dict("custom_concierge_mail_names");
         var npcDict = _deps.NpcNameDict();
-        var playerDict = _deps.M00Dict("local_player_names");
+        var playerDict = _deps.PlayerNameDict();
         var mailDict = _deps.M00Dict("custom_mail");
 
         var resolvedNames = new string[RecordCount];
@@ -157,7 +157,7 @@ public sealed class MailInboxViewPacket : IPacket
 
         for (var i = 0; i < RecordCount; i++)
         {
-            resolvedNames[i] = ResolveMailName(names[i], conciergeDict, npcDict, playerDict, _deps.Romanizer);
+            resolvedNames[i] = ResolveMailName(names[i], conciergeDict, npcDict, playerDict, _deps.PlayerNameRomanizer);
 
             // Verbatim dictionary lookup only -- see class doc comment. A
             // truncated preview just won't be a key in 'custom_mail', so

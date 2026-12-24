@@ -240,7 +240,10 @@ public partial class SettingsViewModel : ObservableObject
             await ScanLanguagePacks();
 
             // Re-extract into Game\mods if an active pack changed and support is installed.
-            if (updatedAnyActive && LanguagePackSupportInstalled && DqxDirValid)
+            // Not while the game is running: it holds some of those files open, so the
+            // rebuild would delete part of Game\mods and then fail -- the Run check
+            // (EnsureGameModsFolderComplete) applies the update at the next Run instead.
+            if (updatedAnyActive && LanguagePackSupportInstalled && DqxDirValid && !IsDqxRunning())
             {
                 var activePacks = LanguagePacks.Where(m => m.IsActive && m.CanActivate).ToList();
                 if (activePacks.Count > 0)
@@ -1020,6 +1023,19 @@ public partial class SettingsViewModel : ObservableObject
                     "prior to launching the game, or enable the \"Log into DQX directly with dqxclarity\" feature " +
                     "under Game > Launch to launch the two simultaneously.");
             return;
+        }
+
+        // Before anything launches: make sure Game\mods really holds the active packs'
+        // files, and re-extract them if not (see EnsureGameModsFolderComplete). Waits
+        // for a background pack update that's still rebuilding the folder.
+        if (LanguagePackSupportInstalled && DqxDirValid && !IsDqxRunning())
+        {
+            var activeFileNames = GetActiveLanguagePackFileNames();
+            if (activeFileNames.Count > 0)
+            {
+                try { await Task.Run(() => _languagePacks.EnsureGameModsFolderComplete(DqxDir, activeFileNames)); }
+                catch (Exception ex) { SetLanguagePackStatus(ex.Message, true); }
+            }
         }
 
         var launcherCfg = new LauncherConfig

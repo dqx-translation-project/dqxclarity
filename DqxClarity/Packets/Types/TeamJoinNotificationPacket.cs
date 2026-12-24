@@ -91,8 +91,8 @@ public sealed class TeamJoinNotificationPacket : IPacket
     private string ResolveName(string japanese)
     {
         if (string.IsNullOrEmpty(japanese) || !Translator.IsTextJapanese(japanese)) return japanese;
-        var dict = _deps.M00Dict("local_player_names");
+        var dict = _deps.PlayerNameDict();
         if (dict.TryGetValue(japanese, out var known) && !string.IsNullOrEmpty(known)) return known;
-        return _deps.Romanizer.ToRomaji(japanese);
+        return _deps.PlayerNameRomanizer.ToRomaji(japanese);
     }
 }

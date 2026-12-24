@@ -39,11 +39,13 @@ public partial class SettingsView : UserControl
         "Note: only the dialog table supports row deletion. All other tables are for reference only and are automatically maintained by the dqxclarity team.";
 
     private const string GeneralConfigHelpText =
+        "Player Names\n" +
+        "Translates the names of players - you, your sibling, and everyone else - from Japanese to English everywhere " +
+        "they appear: nameplates, party, team and friend lists, mail, and other menus. Turn it off to see everyone's real " +
+        "Japanese names. Your own and your sibling's names in cutscenes and story dialogue stay in English either way.\n\n" +
         "Nameplates\n" +
         "Translates the floating nameplates that appear above characters' heads from Japanese to English. " +
-        "This only affects the in-world name display, not dialog boxes or menus. These are split into three separate " +
-        "categories, so you can leave any of them untranslated:\n\n" +
-        "Player Nameplates - nameplates of you and other players.\n" +
+        "This only affects the in-world name display, not dialog boxes or menus:\n\n" +
         "NPC Nameplates - nameplates of NPCs, AI party members, and fellow monsters.\n" +
         "Monster Nameplates - nameplates of monsters, including scoutable monsters.\n\n" +
         "Update automatically on launch\n" +

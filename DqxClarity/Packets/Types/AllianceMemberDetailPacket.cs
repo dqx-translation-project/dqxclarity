@@ -143,10 +143,10 @@ public sealed class AllianceMemberDetailPacket : IPacket
         // Already translated -- hook re-intercepted its own modified write.
         if (!Translator.IsTextJapanese(name)) return;
 
-        var dict = _deps.M00Dict("local_player_names");
+        var dict = _deps.PlayerNameDict();
         var resolved = dict.TryGetValue(name, out var known) && !string.IsNullOrEmpty(known)
             ? known
-            : _deps.Romanizer.ToRomaji(name);
+            : _deps.PlayerNameRomanizer.ToRomaji(name);
 
         if (string.IsNullOrEmpty(resolved) || resolved == name) return;
 
