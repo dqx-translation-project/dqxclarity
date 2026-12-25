@@ -127,7 +127,7 @@ public sealed class CasinoPlayerListPacket : IPacket
             throw new PacketLayoutException(
                 $"{count} player records don't fit with any known stats width ({string.Join("/", StatsWidths)} bytes)", HeaderBytes);
 
-        var dict = _deps.M00Dict("local_player_names");
+        var dict = _deps.PlayerNameDict();
         var writer = new PacketWriter();
         var pos = 0;
         var changed = false;
@@ -182,6 +182,6 @@ public sealed class CasinoPlayerListPacket : IPacket
     {
         if (string.IsNullOrEmpty(japanese) || !Translator.IsTextJapanese(japanese)) return japanese;
         if (dict.TryGetValue(japanese, out var known) && !string.IsNullOrEmpty(known)) return known;
-        return _deps.Romanizer.ToRomaji(japanese);
+        return _deps.PlayerNameRomanizer.ToRomaji(japanese);
     }
 }

@@ -63,7 +63,7 @@ public sealed class CommWindowListPacket : IPacket
                 $"but the packet is {_raw.Length}; the entry size has probably changed",
                 FirstEntryOffset);
 
-        var dict = _deps.M00Dict("local_player_names");
+        var dict = _deps.PlayerNameDict();
         var buf = (byte[])_raw.Clone();
         var changed = false;
         var namesFound = 0;
@@ -87,7 +87,9 @@ public sealed class CommWindowListPacket : IPacket
 
             var translated = dict.TryGetValue(jpName, out var en) && !string.IsNullOrEmpty(en)
                 ? en
-                : _deps.Romanizer.ToRomaji(jpName, MaxNameLength);
+                : _deps.PlayerNameRomanizer.ToRomaji(jpName, MaxNameLength);
+            // Unchanged (player names not translated): leave the slot as the game sent it.
+            if (translated == jpName) continue;
 
             // \x04 occupies one of the MaxNameLength slots, so cap the name itself at MaxNameLength - 1.
             if (translated.Length > MaxNameLength - 1) translated = translated[..(MaxNameLength - 1)];

@@ -38,13 +38,49 @@ public class MaintenanceService
             if (status == "0")
                 return (MaintenanceState.Up, null);
 
-            var translated = await TranslateAsync(message);
+            var translated = TranslateKnownNotice(message) ?? await TranslateAsync(message);
             return (MaintenanceState.Down, translated);
         }
         catch
         {
             return (MaintenanceState.Unknown, null);
         }
+    }
+
+    // The usual "maintenance in progress" notice, e.g.
+    //   現在　メンテナンスをおこなっております。
+    //   2026年12月24日(木)　13:30より16:00頃まで
+    //   申し訳ありませんが　しばらくお待ちください。
+    // translated from a fixed template instead of machine translation, which
+    // could fail (no network to the translator, rate limiting, ...) and leave
+    // the Japanese on screen. Null when the text isn't in this form; the
+    // caller falls back to machine translation then.
+    private static readonly Regex InProgressNotice = new(
+        @"メンテナンスをおこなっております.*?" +
+        @"(?<y>\d{4})年\s*(?<mo>\d{1,2})月\s*(?<d>\d{1,2})日\s*(?:[（(](?<w>[月火水木金土日])[)）])?\s*" +
+        @"(?<sh>\d{1,2})[:：](?<sm>\d{2})\s*より\s*(?<eh>\d{1,2})[:：](?<em>\d{2})\s*(?<about>頃)?\s*まで",
+        RegexOptions.Singleline);
+
+    internal static string? TranslateKnownNotice(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return null;
+        var m = InProgressNotice.Match(text);
+        if (!m.Success) return null;
+
+        var weekday = m.Groups["w"].Success
+            ? m.Groups["w"].Value switch
+            {
+                "月" => "Mon, ", "火" => "Tue, ", "水" => "Wed, ", "木" => "Thu, ",
+                "金" => "Fri, ", "土" => "Sat, ", _ => "Sun, ",
+            }
+            : "";
+        var until = m.Groups["about"].Success ? "until around" : "until";
+
+        return "Maintenance is currently in progress.\n\n" +
+               $"{weekday}{m.Groups["mo"].Value}/{m.Groups["d"].Value}/{m.Groups["y"].Value}, " +
+               $"from {m.Groups["sh"].Value}:{m.Groups["sm"].Value} {until} " +
+               $"{m.Groups["eh"].Value}:{m.Groups["em"].Value} (JST)\n\n" +
+               "Sorry for the inconvenience. Please wait a little while.";
     }
 
     private static async Task<string?> TranslateAsync(string? text)
@@ -54,15 +90,25 @@ public class MaintenanceService
         {
             var url = "https://translate.googleapis.com/translate_a/single" +
                       $"?client=gtx&sl=ja&tl=en&dt=t&q={Uri.EscapeDataString(text)}";
-            var response = await Client.GetAsync(url);
-            var json     = await response.Content.ReadAsStringAsync();
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            // Requests without a browser-like User-Agent can be refused.
+            request.Headers.TryAddWithoutValidation("User-Agent",
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36");
+            var response = await Client.SendAsync(request);
+            if (!response.IsSuccessStatusCode) return text;
+            var json = await response.Content.ReadAsStringAsync();
 
-            // Response shape: [[["translated","original",...]], ...]
-            var doc = JsonDocument.Parse(json);
+            // Response shape: [[["translated","original",...], ...], ...]
+            // Not every segment starts with a string (some carry only a
+            // romanization), so skip those instead of throwing.
+            using var doc = JsonDocument.Parse(json);
             var sb  = new StringBuilder();
             foreach (var segment in doc.RootElement[0].EnumerateArray())
-                sb.Append(segment[0].GetString());
-            return sb.ToString().Trim();
+                if (segment.ValueKind == JsonValueKind.Array && segment.GetArrayLength() > 0 &&
+                    segment[0].ValueKind == JsonValueKind.String)
+                    sb.Append(segment[0].GetString());
+            var translated = sb.ToString().Trim();
+            return translated.Length > 0 ? translated : text;
         }
         catch { return text; }
     }

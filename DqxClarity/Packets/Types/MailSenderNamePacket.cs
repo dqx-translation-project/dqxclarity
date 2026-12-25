@@ -123,13 +123,13 @@ public sealed class MailSenderNamePacket : IPacket
 
         var conciergeDict = _deps.M00Dict("custom_concierge_mail_names");
         var npcDict = _deps.NpcNameDict();
-        var playerDict = _deps.M00Dict("local_player_names");
+        var playerDict = _deps.PlayerNameDict();
 
         var changed = false;
         var writer = new PacketWriter();
         foreach (var (bytes, hadTerminator) in segments)
         {
-            if (TryResolve(bytes, conciergeDict, npcDict, playerDict, _deps.Romanizer, out var newBytes))
+            if (TryResolve(bytes, conciergeDict, npcDict, playerDict, _deps.PlayerNameRomanizer, out var newBytes))
             {
                 changed = true;
                 writer.WriteBytes(newBytes!);

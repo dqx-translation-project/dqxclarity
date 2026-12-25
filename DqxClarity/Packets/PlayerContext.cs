@@ -215,6 +215,10 @@ public sealed class PlayerContext
     internal static string ResolveName(string japanese, PacketDependencies deps) =>
         ResolveName(japanese, deps.M00Dict("local_player_names"), deps);
 
+    // Always resolved to English, whatever PacketDependencies.TranslatePlayerNames
+    // says: these names go into cutscene and pre-built dialogue (and the sibling's
+    // dialogue box title), which stay English even with player names off. Lists
+    // and menus showing these names follow the setting on their own.
     private static string ResolveName(string japanese, Dictionary<string, string> dict, PacketDependencies deps)
     {
         if (string.IsNullOrEmpty(japanese)) return japanese;

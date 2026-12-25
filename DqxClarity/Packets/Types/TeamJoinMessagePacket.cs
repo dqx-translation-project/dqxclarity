@@ -97,7 +97,7 @@ public sealed class TeamJoinMessagePacket : IPacket
 
     public void Build()
     {
-        var dict = _deps.M00Dict("local_player_names");
+        var dict = _deps.PlayerNameDict();
         var changed = false;
         var writer = new PacketWriter();
 
@@ -172,7 +172,7 @@ public sealed class TeamJoinMessagePacket : IPacket
 
         var resolved = dict.TryGetValue(text, out var known) && !string.IsNullOrEmpty(known)
             ? known
-            : _deps.Romanizer.ToRomaji(text);
+            : _deps.PlayerNameRomanizer.ToRomaji(text);
 
         if (string.IsNullOrEmpty(resolved) || resolved == text) return false;
 

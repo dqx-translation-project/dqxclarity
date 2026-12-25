@@ -259,14 +259,26 @@ public sealed class PacketDependencies
     public required Translation.Translator Translator { get; init; }
     public required Translation.IRomanizer Romanizer { get; init; }
 
-    // Per-category nameplate toggles from [launcher] nameplates_player/npc/
-    // monster. Consulted ONLY by EntityPacket.Build() to decide whether to
-    // rewrite a given entity kind's name -- see that class's doc comment.
-    // Nothing else (packet parsing, PlayerContext id correlation, etc.)
-    // reads these, so turning a category off can't affect anything besides
-    // that category's own in-world nameplate text. Default true so any
-    // caller that doesn't set these explicitly (tests, etc.) keeps the
-    // previous always-translate behavior.
+    // Name toggles from [launcher] nameplates_player/npc/monster.
+    //
+    // TranslatePlayerNames ("Player Names" in Settings) covers people's names
+    // in the UI: player nameplates, and every list/menu/mail packet that
+    // shows a player's name, including your own and your sibling's. With it
+    // off they're left exactly as the game sent them. Dialogue is the
+    // exception: your own and your sibling's names in cutscene and pre-built
+    // dialogue stay English either way (PlayerContext ignores this flag). Packets don't check the flag
+    // themselves: they resolve player names through PlayerNameDict() and
+    // PlayerNameRomanizer below, which hand the Japanese name back unchanged
+    // when it's off, and every packet already leaves a name alone when the
+    // "translation" equals the original. Names players give to other things
+    // (monster nicknames, housing, the concierge) aren't covered and keep
+    // using M00Dict("local_player_names") / Romanizer directly.
+    //
+    // The NPC and monster toggles are still nameplates only, consulted only by
+    // EntityPacket.Build() -- see that class's doc comment.
+    //
+    // Default true so any caller that doesn't set these explicitly (tests,
+    // etc.) keeps the always-translate behavior.
     //
     // Mutable (not init-only) because ClarityRuntime.UpdateNameplateSettings
     // patches these on the live instance every time Settings.Run() fires --
@@ -275,9 +287,20 @@ public sealed class PacketDependencies
     // restart to take effect. Everything else on this class stays
     // constructed-once/init-only; only these three are designed to change
     // after construction.
-    public bool TranslatePlayerNameplates { get; set; } = true;
+    public bool TranslatePlayerNames { get; set; } = true;
     public bool TranslateNpcNameplates { get; set; } = true;
     public bool TranslateMonsterNameplates { get; set; } = true;
+
+    private static readonly Dictionary<string, string> NoPlayerNames = new();
+
+    // local_player_names, or an empty dict when player names aren't translated.
+    public Dictionary<string, string> PlayerNameDict() =>
+        TranslatePlayerNames ? M00Dict("local_player_names") : NoPlayerNames;
+
+    // The romaji fallback for player names; passes names through unchanged when
+    // player names aren't translated.
+    public Translation.IRomanizer PlayerNameRomanizer =>
+        TranslatePlayerNames ? Romanizer : Translation.PassThroughRomanizer.Instance;
 
     // Size of the NPC dialogue box for machine-translated text: characters per
     // line and lines per box (a <br> page break goes in after that many lines).

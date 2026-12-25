@@ -93,10 +93,10 @@ public sealed class MailReceivedNotificationPacket : IPacket
         if (senderId != 0)
         {
             // A fellow player's letter -- normal player-name logic.
-            var playerDict = _deps.M00Dict("local_player_names");
+            var playerDict = _deps.PlayerNameDict();
             resolved = playerDict.TryGetValue(senderName, out var known) && !string.IsNullOrEmpty(known)
                 ? known
-                : _deps.Romanizer.ToRomaji(senderName);
+                : _deps.PlayerNameRomanizer.ToRomaji(senderName);
         }
         else
         {

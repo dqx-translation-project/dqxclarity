@@ -132,10 +132,14 @@ namespace DqxClarity.Packets.Types;
 // any id that isn't in its own roster).
 //
 // NAMEPLATE TOGGLES: the [launcher] "Nameplates" checkbox is split three
-// ways (PacketDependencies.TranslatePlayerNameplates/NpcNameplates/
+// ways (PacketDependencies.TranslatePlayerNames/NpcNameplates/
 // MonsterNameplates) so a user can turn off translation for one entity
 // category without affecting the others:
-//   Player nameplates  -> gates EntityKind.Player only
+//   Player names       -> gates EntityKind.Player (and, since it covers people's
+//                         names everywhere, leaves players among Party
+//                         nameplates untranslated too -- they're resolved via
+//                         PlayerNameDict/PlayerNameRomanizer, NPC companions
+//                         still via custom_npc_name_overrides)
 //   NPC nameplates     -> gates EntityKind.Npc, Party, Fellow, AND PartyNpc
 //                         (a party member is still rendered as a name-tagged
 //                         character the same way an NPC is, and Fellow/
@@ -367,7 +371,7 @@ public sealed class EntityPacket : IPacket
         {
             case EntityKind.Player:
             {
-                if (!_deps.TranslatePlayerNameplates) return;
+                if (!_deps.TranslatePlayerNames) return;
                 // \x04 prefix on the written name means we already processed this
                 // packet — the hook re-intercepted its own modified write. bail out
                 // to avoid an infinite loop.
@@ -389,14 +393,18 @@ public sealed class EntityPacket : IPacket
                 // Player-name dict first, then the custom NPC name overrides
                 // (same order as Fellow), romaji fallback only when the party
                 // member isn't in either.
-                var partyDict = _deps.M00Dict("local_player_names");
+                var partyDict = _deps.PlayerNameDict();
                 var partyOverrideDict = _deps.M00Dict("custom_npc_name_overrides");
                 if (partyDict.TryGetValue(_entityName, out var knownPartyName) && !string.IsNullOrEmpty(knownPartyName))
                     newName = "\x04" + knownPartyName;
                 else if (partyOverrideDict.TryGetValue(_entityName, out var partyOverrideName) && !string.IsNullOrEmpty(partyOverrideName))
                     newName = "\x04" + partyOverrideName;
                 else
-                    newName = "\x04" + _deps.Romanizer.ToRomaji(_entityName);
+                {
+                    var romaji = _deps.PlayerNameRomanizer.ToRomaji(_entityName);
+                    if (romaji == _entityName) return; // a player, with player names off
+                    newName = "\x04" + romaji;
+                }
                 break;
             }
 

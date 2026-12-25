@@ -66,7 +66,7 @@ public sealed class PartyListPacket : IPacket
                 "the member record size has probably changed");
 
         var buf = (byte[])_raw.Clone();
-        var playerDict = _deps.M00Dict("local_player_names");
+        var playerDict = _deps.PlayerNameDict();
         var npcOverrideDict = _deps.M00Dict("custom_npc_name_overrides");
         var changed = false;
         var namesFound = 0;
@@ -91,7 +91,7 @@ public sealed class PartyListPacket : IPacket
                 ? en
                 : npcOverrideDict.TryGetValue(jpName, out var npcEn) && !string.IsNullOrEmpty(npcEn)
                     ? npcEn
-                    : _deps.Romanizer.ToRomaji(jpName, MaxNameLength);
+                    : _deps.PlayerNameRomanizer.ToRomaji(jpName, MaxNameLength);
             if (translated == jpName) continue;
             // \x04 in front of the name keeps the game from showing the GM-face icon
             // next to it when the member speaks in chat (as EntityPacket and

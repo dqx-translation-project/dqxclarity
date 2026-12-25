@@ -236,9 +236,9 @@ public sealed class MailMessagePacket : IPacket
     private string ResolvePlayerName(string japanese)
     {
         if (string.IsNullOrEmpty(japanese) || !Translator.IsTextJapanese(japanese)) return japanese;
-        var playerDict = _deps.M00Dict("local_player_names");
+        var playerDict = _deps.PlayerNameDict();
         if (playerDict.TryGetValue(japanese, out var player) && !string.IsNullOrEmpty(player)) return player;
-        return _deps.Romanizer.ToRomaji(japanese);
+        return _deps.PlayerNameRomanizer.ToRomaji(japanese);
     }
 
     private string ResolveName(string japanese)
@@ -250,9 +250,9 @@ public sealed class MailMessagePacket : IPacket
         var npcDict = _deps.NpcNameDict();
         if (npcDict.TryGetValue(japanese, out var npc) && !string.IsNullOrEmpty(npc)) return npc;
 
-        var playerDict = _deps.M00Dict("local_player_names");
+        var playerDict = _deps.PlayerNameDict();
         if (playerDict.TryGetValue(japanese, out var player) && !string.IsNullOrEmpty(player)) return player;
 
-        return _deps.Romanizer.ToRomaji(japanese);
+        return _deps.PlayerNameRomanizer.ToRomaji(japanese);
     }
 }

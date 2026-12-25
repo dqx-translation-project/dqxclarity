@@ -126,7 +126,7 @@ public sealed class TavernRecruitmentListPacket : IPacket
 
         var (recordCount, stride) = ResolveShape();
 
-        var dict = _deps.M00Dict("local_player_names");
+        var dict = _deps.PlayerNameDict();
         var result = (byte[])_raw.Clone();
         var changed = false;
         var populated = 0;
@@ -239,6 +239,6 @@ public sealed class TavernRecruitmentListPacket : IPacket
     {
         if (string.IsNullOrEmpty(japanese) || !Translator.IsTextJapanese(japanese)) return japanese;
         if (dict.TryGetValue(japanese, out var known) && !string.IsNullOrEmpty(known)) return known;
-        return _deps.Romanizer.ToRomaji(japanese);
+        return _deps.PlayerNameRomanizer.ToRomaji(japanese);
     }
 }

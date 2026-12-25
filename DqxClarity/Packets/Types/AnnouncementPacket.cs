@@ -223,8 +223,8 @@ public sealed class AnnouncementPacket : IPacket
                 if (_deps.NpcNameDict().TryGetValue(japanese, out var npc) && !string.IsNullOrEmpty(npc)) return npc;
                 return _deps.Romanizer.ToRomaji(japanese);
             case "playername":
-                if (_deps.M00Dict("local_player_names").TryGetValue(japanese, out var player) && !string.IsNullOrEmpty(player)) return player;
-                return _deps.Romanizer.ToRomaji(japanese);
+                if (_deps.PlayerNameDict().TryGetValue(japanese, out var player) && !string.IsNullOrEmpty(player)) return player;
+                return _deps.PlayerNameRomanizer.ToRomaji(japanese);
             case "itemname":
                 return _deps.M00Dict("items").TryGetValue(japanese, out var item) && !string.IsNullOrEmpty(item) ? item : null;
             case "monstername":

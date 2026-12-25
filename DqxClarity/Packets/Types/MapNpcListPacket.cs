@@ -124,7 +124,12 @@ public sealed class MapNpcListPacket : IPacket
         if (myTownDict.TryGetValue(japanese, out var town) && !string.IsNullOrEmpty(town))
             return town == japanese ? null : town;
 
-        var playerDict = _deps.M00Dict("local_player_names");
+        // Your sibling (or you) stays Japanese when player names aren't translated.
+        if (!_deps.TranslatePlayerNames &&
+            (japanese == _deps.PlayerContext.JaSiblingName || japanese == _deps.PlayerContext.JaPlayerName))
+            return null;
+
+        var playerDict = _deps.PlayerNameDict();
         if (playerDict.TryGetValue(japanese, out var player) && !string.IsNullOrEmpty(player))
             return player == japanese ? null : player;
 

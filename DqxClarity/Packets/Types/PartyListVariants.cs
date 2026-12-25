@@ -47,13 +47,13 @@ public sealed class PartyList2Packet : IPacket
                 HeaderBytes);
         if (string.IsNullOrEmpty(jpName)) return;
 
-        var playerDict = _deps.M00Dict("local_player_names");
+        var playerDict = _deps.PlayerNameDict();
         var npcOverrideDict = _deps.M00Dict("custom_npc_name_overrides");
         var translated = playerDict.TryGetValue(jpName, out var en2) && !string.IsNullOrEmpty(en2)
             ? en2
             : npcOverrideDict.TryGetValue(jpName, out var npcEn2) && !string.IsNullOrEmpty(npcEn2)
                 ? npcEn2
-                : _deps.Romanizer.ToRomaji(jpName, 11);
+                : _deps.PlayerNameRomanizer.ToRomaji(jpName, 11);
         if (translated == jpName) return;
 
         // \x04 in front of the name keeps the game from showing the GM-face icon
@@ -125,13 +125,13 @@ internal static class PartyListVariantsCommon
         var jpName = reader.ReadCString();
         var remainder = reader.RemainingBytes().ToArray();
 
-        var playerDict = deps.M00Dict("local_player_names");
+        var playerDict = deps.PlayerNameDict();
         var npcOverrideDict = deps.M00Dict("custom_npc_name_overrides");
         var translated = playerDict.TryGetValue(jpName, out var en) && !string.IsNullOrEmpty(en)
             ? en
             : npcOverrideDict.TryGetValue(jpName, out var npcEn) && !string.IsNullOrEmpty(npcEn)
                 ? npcEn
-                : deps.Romanizer.ToRomaji(jpName, 11);
+                : deps.PlayerNameRomanizer.ToRomaji(jpName, 11);
         if (string.IsNullOrEmpty(translated) || translated == jpName) return;
 
         // \x04 in front of the name keeps the game from showing the GM-face icon

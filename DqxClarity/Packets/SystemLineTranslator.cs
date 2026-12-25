@@ -535,13 +535,13 @@ public sealed class SystemLineTranslator
     {
         if (string.IsNullOrEmpty(japanese) || !Translator.IsTextJapanese(japanese)) return japanese;
 
-        var playerDict = _deps.M00Dict("local_player_names");
+        var playerDict = _deps.PlayerNameDict();
         if (playerDict.TryGetValue(japanese, out var player) && !string.IsNullOrEmpty(player)) return player;
 
         var overrideDict = _deps.M00Dict("custom_npc_name_overrides");
         if (overrideDict.TryGetValue(japanese, out var custom) && !string.IsNullOrEmpty(custom)) return custom;
 
-        return _deps.Romanizer.ToRomaji(japanese);
+        return _deps.PlayerNameRomanizer.ToRomaji(japanese);
     }
 
     private string? LookupMonster(string ja) => Lookup(_deps.M00Dict("monsters"), ja);
