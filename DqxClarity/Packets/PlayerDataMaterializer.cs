@@ -40,19 +40,31 @@ internal static class PlayerDataMaterializer
     {
         var db = deps.Db;
 
-        var storyRows = db.ReadTemplateRows("story_so_far_template")
-            .Select(row => (
-                Ja: ReplaceWithJaNames(row.Ja, jaPlayerName, jaSiblingName, relationship),
-                En: ReplaceWithEnNames(row.En, enPlayerName, enSiblingName, relationship)))
-            .ToList();
+        // Each template row becomes up to two rows with the same English: one
+        // with <kyodai_rel1-3> filled in with the Japanese word (兄/姉/...), and
+        // one with those tags left as they are. Text from NPC dialogue packets
+        // arrives with the tag still in it (the client fills the word in when it
+        // draws the text), so it only matches the second; text that reached us
+        // already filled in matches the first. The English side always gets the
+        // word ("brother"/"sister"): the client would fill a tag left in the
+        // English with the Japanese word.
+        var storyRows = new List<(string Ja, string En)>();
+        var storyKeys = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var row in db.ReadTemplateRows("story_so_far_template"))
+        {
+            var en = ReplaceWithEnNames(row.En, enPlayerName, enSiblingName, relationship);
+            foreach (var ja in JaVariants(row.Ja, jaPlayerName, jaSiblingName, relationship))
+                if (storyKeys.Add(ja)) storyRows.Add((ja, en)); // story_so_far rejects a repeated key
+        }
         db.ReplaceStorySoFar(storyRows);
 
-        var dialogRows = db.ReadFixedDialogTemplate()
-            .Select(row => (
-                Ja: ReplaceWithJaNames(row.Ja, jaPlayerName, jaSiblingName, relationship),
-                En: ReplaceWithEnNames(row.En, enPlayerName, enSiblingName, relationship),
-                row.BadString))
-            .ToList();
+        var dialogRows = new List<(string Ja, string En, bool BadString)>();
+        foreach (var row in db.ReadFixedDialogTemplate())
+        {
+            var en = ReplaceWithEnNames(row.En, enPlayerName, enSiblingName, relationship);
+            foreach (var ja in JaVariants(row.Ja, jaPlayerName, jaSiblingName, relationship))
+                dialogRows.Add((ja, en, row.BadString));
+        }
         db.ReplaceFixedDialog(dialogRows);
 
         db.WritePlayerRecord(jaPlayerName, jaSiblingName, RelationshipKey(relationship));
@@ -87,6 +99,21 @@ internal static class PlayerDataMaterializer
         }
 
         return result;
+    }
+
+    // The Japanese key(s) for one template row: relationship words filled in,
+    // plus -- when the row has a <kyodai_rel> tag and the word is known -- the
+    // same text with the tags kept. See Materialize.
+    private static IEnumerable<string> JaVariants(
+        string text, string jaPlayerName, string jaSiblingName, SiblingRelationship? relationship)
+    {
+        var filled = ReplaceWithJaNames(text, jaPlayerName, jaSiblingName, relationship);
+        yield return filled;
+
+        var tagged = text
+            .Replace("<pnplacehold>", jaPlayerName)
+            .Replace("<snplacehold>", jaSiblingName);
+        if (tagged != filled) yield return tagged;
     }
 
     private static string ReplaceWithJaNames(
