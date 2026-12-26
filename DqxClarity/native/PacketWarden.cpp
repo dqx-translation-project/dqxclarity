@@ -1026,8 +1026,13 @@ static unsigned int __cdecl H_HashLookup(void* a1, unsigned int a2)
 // loader lock, where calling most Win32 APIs is unsafe. This thread does the
 // heavy lifting: finds the parser function by scanning memory, then patches it.
 //
-// Retries up to 10 times with 1s delays because the game's code section may
-// not be fully unpacked/loaded at the moment we're injected.
+// Retries once a second for up to 90 seconds, because the game's code section
+// may not be fully unpacked/loaded at the moment we're injected. We're injected
+// as soon as the game process starts, and the game can take a while to unpack:
+// usually a second or two, but its loader first waits for dragonhook's
+// version.dll, which reads every archive index before returning -- seen taking
+// ~30s on a cold disk. The old 10-attempt limit gave up before that, leaving
+// the session with no translations.
 
 static DWORD WINAPI InstallThread(LPVOID arg)
 {
@@ -1054,13 +1059,21 @@ static DWORD WINAPI InstallThread(LPVOID arg)
 
     // Scan the game's memory for the parser function's body fingerprint.
     // Only logs verbose details on the last attempt to avoid log spam.
-    const int MAX_ATTEMPTS = 10;
+    const int MAX_ATTEMPTS = 90;
     Log("scanning for parser body fingerprint");
     BYTE* entry = NULL;
     for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
         bool last = (attempt == MAX_ATTEMPTS);
         entry = ResolveParser((BYTE*)mi.lpBaseOfDll, mi.SizeOfImage, last);
-        if (entry) break;
+        if (entry) {
+            // Shows how long the game took to unpack when it wasn't immediate.
+            if (attempt > 1) {
+                char buf[80];
+                wsprintfA(buf, "parser found on attempt %d (~%ds after injection)", attempt, attempt - 1);
+                Log(buf);
+            }
+            break;
+        }
         if (!last) Sleep(1000);
     }
 
